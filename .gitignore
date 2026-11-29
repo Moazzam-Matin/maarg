@@ -38,3 +38,6 @@ Thumbs.db
 # Local databases
 temp_check.db
 *.db
+
+# maarg local tracking data
+.maarg/

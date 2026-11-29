@@ -156,7 +156,7 @@ Defines how output types are recognized and captured.
 - Registered serializers support artifact-oriented output types.
 - The registry allows additional types to be supported without hardcoding every type into the capture implementation.
 
-**Future consideration:** A public serializer registration API.
+Planned for v0.5.0: Introduce a public serializer registration API.
 
 ### 3. Capture hooks and callbacks — Not implemented
 
@@ -264,7 +264,7 @@ Keep the core lightweight, preserve backward compatibility, and avoid adding unr
 
 ## 6. v0.5.0 Roadmap
 
-### Theme: Output Reliability and Extensibility
+### Theme: Output Reliability, Extensibility, and Optional UI
 
 The next development phase should build on the structured output support introduced in v0.4.0 and the key-preservation improvements in v0.4.1.
 
@@ -353,11 +353,45 @@ Areas to investigate:
 - Add practical examples for structured evaluation results.
 - Keep examples focused on normal Python workflows.
 
-### v0.5.0 scope principle
+### Priority 3 — Optional UI: Initial Dashboard
 
-The priorities above describe the intended direction, not a promise that every proposed API or feature will ship.
+**Related issue:** [#11 — UI navigation and dashboard](https://github.com/Moazzam-Matin/maarg/issues/11)
 
-Implementation decisions should follow investigation and testing. Keep the release focused rather than expanding it into a collection of unrelated features.
+Introduce an optional local UI for inspecting and exploring experiment runs without changing maarg's decorator-first tracking experience.
+
+The initial UI should establish a clean foundation for future dashboard functionality.
+
+Scope:
+
+- Shared navigation structure.
+- Home dashboard with an overview of experiment activity.
+- Quick Start section with a practical Python example.
+- Recent Experiments section.
+- Foundation for Experiments, Docs, and Settings pages.
+- Modular UI architecture, separate from the core tracking implementation.
+- Local access to experiment data through maarg's existing interfaces.
+
+Design requirements:
+
+- UI dependencies must remain optional.
+- Installing the core `maarg` package must not require Gradio.
+- Existing tracking functionality must work without the UI.
+- The UI must preserve maarg's local-first architecture.
+- Avoid unnecessary dependencies and infrastructure.
+
+The initial implementation is a foundation, not a commitment to a full experiment management platform.
+
+### v0.5.0 Scope Principle
+
+The v0.5.0 release will focus on three areas:
+
+1. **Output reliability:** Improve structured evaluation results, serialization, and SQLite round-trip consistency.
+2. **Extensibility:** Introduce a supported public serializer registration API.
+3. **Accessibility:** Introduce an optional local UI for inspecting experiment runs.
+
+The UI must remain independent of the core package's required dependencies. Core tracking functionality must continue to work without installing UI dependencies.
+
+The priorities describe the intended direction, not a promise that every proposed API or feature will ship. Implementation decisions should follow investigation and testing. Keep the release focused rather than expanding it into a collection of unrelated features.
 
 ---
 
@@ -391,7 +425,7 @@ Step-wise logging requires a dedicated design discussion because it must not com
 
 - Additional storage backends.
 - CLI, if real user demand emerges.
-- Dashboard as a separate package.
+- Expanded dashboard functionality beyond the optional initial UI planned for v0.5.0.
 - Integrations with orchestration tools rather than competing with them.
 
 ### Possible release direction
@@ -400,7 +434,7 @@ Step-wise logging requires a dedicated design discussion because it must not com
 | --- | --- |
 | v0.4.2 | Project presentation and release automation — shipped |
 | v0.4.3 | Result presentation and data export — planned |
-| v0.5.0 | Structured evaluation results and extensibility — planned |
+| v0.5.0 | Output reliability, serializer extensibility, and optional initial UI — planned |
 | v0.6.0 | Potential query, comparison, and analysis improvements |
 
 Future release themes are tentative and will be refined as the project evolves.
@@ -411,7 +445,7 @@ Future release themes are tentative and will be refined as the project evolves.
 
 The following are intentionally outside the current product direction:
 
-- A built-in web dashboard.
+- A hosted or server-based dashboard requiring external infrastructure.
 - A distributed or multi-machine tracking server.
 - Experiment orchestration.
 - Replacing tools such as Airflow, Optuna, or Ray.
@@ -420,7 +454,9 @@ The following are intentionally outside the current product direction:
 - Heavyweight background tracking.
 - A complex plugin framework.
 
-The goal is to remain a focused Python experiment tracking library.
+The optional local UI introduced in v0.5.0 is intended for inspecting and exploring experiment runs. It does not change maarg's identity as a lightweight, local-first Python experiment tracking library.
+
+The goal is to keep the core focused, lightweight, and independent of optional UI dependencies.
 
 ---
 
@@ -543,5 +579,5 @@ Use this checklist for every release.
 
 ---
 
-*Last Updated: November 23, 2026*  
+*Last Updated: November 29, 2026*  
 *Current Release: v0.4.2*
