@@ -17,6 +17,7 @@ except PackageNotFoundError:
     __version__ = "0.4.2"
 
 from maarg._convenience import best_run, filter_runs, get_runs, top_n
+from maarg._display import display
 from maarg._exceptions import MaargTrackingError, MaargTrackingWarning
 from maarg._models import Run
 from maarg._query import compare
@@ -32,6 +33,7 @@ __all__ = [
     "StorageBackend",
     "best_run",
     "compare",
+    "display",
     "filter_runs",
     "get_runs",
     "top_n",
