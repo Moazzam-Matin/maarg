@@ -2,6 +2,16 @@
 
 All notable changes to maarg are documented here.
 
+## [0.4.3] — 2026-12-05
+
+### Added
+
+- Added `display()` for presenting individual runs, collections of runs, and comparison results.
+- Added compact terminal representations and rich HTML representations for Jupyter environments.
+- Added `export_json()` to export individual runs and multiple runs while preserving nested data structures.
+- Added `export_csv()` to export individual runs and multiple runs, with nested fields serialized as JSON strings.
+- Added regression tests and documentation for result presentation and data export.
+
 ## [0.4.2] — 2026-11-14
 
 ### Changed

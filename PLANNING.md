@@ -31,9 +31,9 @@ The broader goal is to make experiment tracking useful beyond machine learning, 
 
 ## 2. Current Project Status
 
-<badge color="success">v0.4.2 released</badge>
+<badge color="success">v0.4.3 released</badge>
 
-**Current version:** `0.4.2`
+**Current version:** `0.4.3`
 
 **License:** Apache License 2.0
 
@@ -64,6 +64,8 @@ The broader goal is to make experiment tracking useful beyond machine learning, 
   - `top_n`
   - `best_run`
 - Optional plotting support.
+- Result presentation for terminal and Jupyter environments.
+- JSON and CSV export for individual and multiple runs.
 - Public PyPI package and GitHub repository.
 - Automated release and PyPI publishing workflow.
 
@@ -134,6 +136,17 @@ All published GitHub releases are listed below, in chronological order.
 - Added GitHub Actions automation to update the Changelog button with the latest release version.
 - Added manual triggering support to the PyPI publishing workflow.
 
+### v0.4.3 — Result Presentation and Data Export
+
+**Released:** December 4, 2026
+
+- Added result presentation for terminal and Jupyter environments.
+- Added `display()` support for individual runs, collections of runs, and comparison results.
+- Added JSON export for individual and multiple runs.
+- Added CSV export for individual and multiple runs.
+- Preserved nested data structures during JSON export.
+- Added regression tests and documentation for result presentation and data export.
+
 ---
 
 ## 4. Architecture
@@ -168,99 +181,51 @@ There is no committed implementation timeline.
 
 ---
 
-## 5. v0.4.3 Roadmap
+## 5. v0.4.3 — Result Presentation and Data Export
 
-### Theme: Result Presentation and Data Portability
+**Status:** Released December 5, 2026
 
-The goal of v0.4.3 is to make experiment results easier to inspect, understand, and reuse outside maarg.
+This release makes experiment results easier to inspect and reuse outside maarg.
 
-maarg should not only capture experiment results automatically, but also make those results accessible in formats that fit different analysis tools and workflows.
+### Shipped: Result Presentation
 
-### Priority 0 — Result Presentation
+- Added `display()` for individual runs, collections of runs, and comparison results.
+- Added readable terminal output.
+- Added HTML representation for Jupyter notebooks.
+- Preserved underlying Python data and programmatic access.
+- Avoided mandatory heavyweight dependencies.
 
-Improve the presentation of the existing query API:
+### Shipped: CSV Export
 
-- `compare()`
-- `top_n()`
-- `best_run()`
+- Added `export_csv()` for individual and multiple runs.
+- Introduced predictable columns based on the Run structure.
+- Serialized nested fields as JSON strings.
+- Preserved readable scalar values.
 
-Objectives:
+### Shipped: JSON Export
 
-- Readable terminal output.
-- HTML representation for Jupyter notebooks.
-- Preserve the underlying Python data and programmatic access.
-- Avoid mandatory heavyweight dependencies.
+- Added `export_json()` for individual and multiple runs.
+- Preserved nested dictionaries, lists, and JSON-compatible values.
+- Produced predictable JSON output.
 
-### Priority 1 — CSV Export
+### Export API
 
-Introduce CSV export functionality.
-
-Objectives:
-
-- Export individual runs and collections of runs.
-- Make experiment metrics and parameters accessible in spreadsheet applications.
-- Define predictable column names.
-- Establish consistent handling of missing and nested values.
-- Avoid silently discarding structured information.
-
-### Priority 2 — JSON Export
-
-Introduce JSON export functionality.
-
-Objectives:
-
-- Preserve nested dictionaries and lists.
-- Include run identifiers, parameters, metrics, timestamps, status, and other relevant metadata.
-- Support individual-run and multiple-run exports.
-- Produce predictable, reusable JSON structures.
-
-### Priority 3 — XML Export
-
-Introduce XML export functionality.
-
-Objectives:
-
-- Represent run information, parameters, metrics, and structured outputs.
-- Preserve nested structures.
-- Define a consistent XML schema and naming convention.
-- Produce valid, well-formed XML.
-- Avoid unnecessary dependencies.
-
-### Priority 4 — Export API Design
-
-Evaluate a consistent public API for exporting experiment results.
-
-Potential functions:
+The release introduces standalone public functions:
 
 - `export_csv()`
 - `export_json()`
-- `export_xml()`
 
-Design considerations:
+Both accept individual runs or collections of runs and write to the specified file path.
 
-- Standalone functions versus methods on result objects.
-- Individual-run and multiple-run export behavior.
-- File paths and return values.
-- Consistent error handling.
-- Backward compatibility with existing query functions.
+### Deferred: XML Export
 
-The exact API must be designed before implementation.
+XML export was considered during planning but was not included in v0.4.3. It remains a possible future enhancement and is not part of this release.
 
-### Priority 5 — Tests and Documentation
+### Release Scope
 
-- Regression tests for all export formats.
-- Nested dictionary and collection handling.
-- Empty and multiple-run exports.
-- CSV column consistency.
-- JSON structure and round-trip validation.
-- XML well-formedness and structure validation.
-- Practical documentation and examples.
+The release improves result presentation and data portability without changing maarg's core tracking behavior.
 
-### v0.4.3 Scope Principle
-
-The release should improve result presentation and data portability without changing maarg's core tracking behavior.
-
-Keep the core lightweight, preserve backward compatibility, and avoid adding unrelated features.
+Backward compatibility and the lightweight, local-first architecture remain priorities.
 
 ## 6. v0.5.0 Roadmap
 
@@ -333,7 +298,7 @@ Design requirements:
 
 The public API and its exact design must be evaluated before committing to implementation.
 
-### Priority 1 — Serialization Reliability
+### Priority 2 — Serialization Reliability
 
 Continue hardening serialization and retrieval.
 
@@ -345,7 +310,7 @@ Areas to investigate:
 - Round-trip consistency.
 - Regression coverage for previously fixed dictionary-key behavior.
 
-### Priority 2 — Tests and Documentation
+### Priority 3 — Tests and Documentation
 
 - Expand regression coverage for structured output handling.
 - Add tests for any new serializer registration API.
@@ -353,7 +318,7 @@ Areas to investigate:
 - Add practical examples for structured evaluation results.
 - Keep examples focused on normal Python workflows.
 
-### Priority 3 — Optional UI: Initial Dashboard
+### Priority 4 — Optional UI: Initial Dashboard
 
 **Related issue:** [#11 — UI navigation and dashboard](https://github.com/Moazzam-Matin/maarg/issues/11)
 
@@ -433,7 +398,7 @@ Step-wise logging requires a dedicated design discussion because it must not com
 | Release | Direction |
 | --- | --- |
 | v0.4.2 | Project presentation and release automation — shipped |
-| v0.4.3 | Result presentation and data export — planned |
+| v0.4.3 | Result presentation and data export — shipped |
 | v0.5.0 | Output reliability, serializer extensibility, and optional initial UI — planned |
 | v0.6.0 | Potential query, comparison, and analysis improvements |
 
@@ -496,11 +461,14 @@ Use this checklist for every release.
 - Confirm the target version.
 - Update the version in `pyproject.toml`.
 - Update the version in `src/maarg/__init__.py`, if applicable.
+- Update `PLANNING.md`.
 - Update `CHANGELOG.md`.
 - Update README release references and links.
 - Ensure the Changelog link uses the full GitHub URL so it works on PyPI:
     `https://github.com/Moazzam-Matin/maarg/blob/main/CHANGELOG.md`
 - Review documentation and package metadata.
+- Verify public API exports and backward compatibility.
+- Confirm examples in the README match the implemented API.
 
 ### Quality checks
 
@@ -554,6 +522,7 @@ Use this checklist for every release.
 - Confirm the new version appears on PyPI.
 - Test installation using the published package.
 - Verify the README and project links render correctly on PyPI.
+- Verify the published distribution has PyPI provenance from GitHub Actions trusted publishing.
 
 ### Post-release
 
@@ -562,6 +531,7 @@ Use this checklist for every release.
 - Review GitHub Issues and Discussions.
 - Record the release and its key changes in this document.
 - Identify any deferred work for the next release.
+- Verify installation and basic tracking, querying, presentation, and export functionality in a clean environment.
 
 ---
 
@@ -579,5 +549,5 @@ Use this checklist for every release.
 
 ---
 
-*Last Updated: November 29, 2026*  
-*Current Release: v0.4.2*
+*Last Updated: December 5, 2026*
+*Current Release: v0.4.3*

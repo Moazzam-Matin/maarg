@@ -77,12 +77,6 @@ Run Ruff with:
 ruff check .
 ```
 
-Run the formatter check with:
-
-```bash
-ruff format --check .
-```
-
 Run MyPy with:
 
 ```bash
@@ -114,6 +108,8 @@ src/
     ├── __init__.py
     ├── _capture.py
     ├── _convenience.py
+    ├── _display.py
+    ├── _export.py
     ├── _exceptions.py
     ├── _models.py
     ├── _query.py
@@ -124,7 +120,7 @@ src/
         └── _sqlite.py
 ```
 
-Tests are located in `tests/` and cover tracking, capture, models, querying, convenience APIs, and storage.
+Tests are located in `tests/` and cover tracking, capture, models, querying, convenience APIs, storage, result presentation, and data export.
 
 ## Public API and Compatibility
 

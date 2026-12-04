@@ -111,6 +111,14 @@ Use the built-in `SQLiteStorage` or implement the `StorageBackend` interface to 
 
 Retrieve, filter, compare, and rank experiment runs using `get_runs()`, `filter_runs()`, `compare()`, `top_n()`, and `best_run()`.
 
+### 🖥️ Result Presentation
+
+Inspect experiment results directly in your terminal or Jupyter Notebook using `display()`. Runs and comparisons are formatted for readability, with rich HTML output in supported notebook environments.
+
+### 📤 Result Export
+
+Export experiment runs to JSON or CSV using `export_json()` and `export_csv()`. JSON preserves nested data structures, while CSV provides one row per run with nested values serialized as JSON strings.
+
 ### ⚙️ Configurable Capture
 
 Control experiment names, storage, artifact locations, capture limits, and failure behavior through `@track` options.
@@ -185,7 +193,9 @@ maarg/
 │       ├── __init__.py
 │       ├── _capture.py
 │       ├── _convenience.py
+|       ├── _display.py
 │       ├── _exceptions.py
+|       ├── _export.py
 │       ├── _models.py
 │       ├── _query.py
 │       ├── _tracking.py
@@ -197,6 +207,8 @@ maarg/
 ├── tests/
 │   ├── test_capture.py
 │   ├── test_convenience.py
+|   ├── test_display.py
+|   ├── test_export.py
 │   ├── test_models.py
 │   ├── test_query.py
 │   ├── test_storage.py
@@ -217,9 +229,11 @@ maarg/
 * `_query.py` — Query, filter, compare, and ranking logic.
 * `_convenience.py` — Storage-aware public query helpers.
 * `_exceptions.py` — `maarg` exceptions and warnings.
+* `_display.py` — Formats and displays runs and comparisons.
+* `_export.py` — Exports runs to JSON and CSV.
 * `storage/` — Storage abstraction and SQLite implementation.
 
-The `tests/` directory covers tracking, capture, models, querying, convenience APIs, and storage.
+The `tests/` directory covers tracking, capture, models, querying, convenience APIs, storage, result presentation, and export functionality.
 
 ## Tracking
 
@@ -378,6 +392,105 @@ best = best_run(
 | `best_run()`    | Return the best run for a metric     |
 
 The query API works with both stored runs and in-memory `Run` objects, making it possible to use the same query logic whether runs come directly from storage or from a previous query.
+
+## Result Presentation
+
+`maarg` provides built-in utilities to make experiment results easier to inspect in terminals and Jupyter Notebooks.
+
+### Display Runs
+
+Use `display()` to present a single run or multiple runs in a readable format.
+
+```python
+from maarg import get_runs, display
+
+runs = get_runs(function="train_model")
+
+display(runs)
+```
+
+You can also display an individual run:
+
+```python
+display(runs[0])
+```
+
+### Display Comparisons
+
+Use `display()` with the dictionary returned by `compare()` to present selected runs side by side.
+
+```python
+from maarg import compare, display
+
+comparison = compare(runs)
+
+display(comparison)
+```
+
+### Automatic Representation
+
+`Run` objects also provide readable representations automatically:
+
+- **Terminal:** `print(run)` displays a compact representation of the run.
+- **Jupyter Notebook:** Evaluating a `Run` object displays a rich HTML representation containing its metadata, inputs, metrics, artifacts, and other outputs.
+
+`display()` uses rich HTML rendering in supported Jupyter environments and falls back to readable terminal output elsewhere.
+
+## Exporting Runs
+
+You can export tracked runs to JSON or CSV for external analysis, reporting, or archiving.
+
+Both export functions accept a single `Run` object or a sequence of runs and create parent directories when needed.
+
+### Export to JSON
+
+Use `export_json()` to save runs in JSON format.
+
+```python
+from maarg import get_runs, export_json
+
+runs = get_runs(function="train_model")
+
+export_json(runs, "results.json")
+```
+
+A single `Run` is exported as a JSON object, while a sequence of runs is exported as a JSON array. Nested dictionaries, lists, numbers, booleans, and `None` values are preserved.
+
+```python
+# Export a single run
+export_json(runs[0], "results/single_run.json")
+
+# Export multiple runs
+export_json(runs, "results/all_runs.json")
+```
+
+### Export to CSV
+
+Use `export_csv()` to export runs in a tabular format, with one row per run.
+
+```python
+from maarg import get_runs, export_csv
+
+runs = get_runs(function="train_model")
+
+export_csv(runs, "results.csv")
+```
+
+Each column corresponds to a field in the `Run` object. Nested fields such as `inputs`, `metrics`, `artifacts`, and `other` are serialized as JSON strings within their CSV cells.
+
+You can reconstruct these nested values using Python's `json` module:
+
+```python
+import csv
+import json
+
+with open("results.csv", encoding="utf-8", newline="") as file:
+    for row in csv.DictReader(file):
+        metrics = json.loads(row["metrics"])
+        print(metrics)
+```
+
+Both functions support `str` and `Path` destinations. An empty sequence raises `ValueError`, and unsupported inputs raise `TypeError`.
 
 ## Storage
 

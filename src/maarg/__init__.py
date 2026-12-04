@@ -14,11 +14,12 @@ try:
     __version__ = version("maarg")
 except PackageNotFoundError:
     # Fallback for uninstalled local development mode
-    __version__ = "0.4.2"
+    __version__ = "0.4.3"
 
 from maarg._convenience import best_run, filter_runs, get_runs, top_n
 from maarg._display import display
 from maarg._exceptions import MaargTrackingError, MaargTrackingWarning
+from maarg._export import export_csv, export_json
 from maarg._models import Run
 from maarg._query import compare
 from maarg._tracking import track
@@ -34,6 +35,8 @@ __all__ = [
     "best_run",
     "compare",
     "display",
+    "export_csv",
+    "export_json",
     "filter_runs",
     "get_runs",
     "top_n",
