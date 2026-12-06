@@ -1,5 +1,8 @@
 """Tests for the @track decorator module."""
 
+import asyncio
+import inspect
+
 import pytest
 
 from maarg._exceptions import MaargTrackingError, MaargTrackingWarning
@@ -199,3 +202,50 @@ def test_track_returns_non_dict_scalar(storage):
     assert result == 42
     runs = storage.list_by_function("compute_scalar")
     assert runs[0].metrics == {"result": 42}
+
+
+def test_track_records_async_function(storage):
+    @track(storage=storage)
+    async def compute_loss(learning_rate=0.01):
+        return {"loss": 0.05}
+
+    result = asyncio.run(compute_loss(learning_rate=0.02))
+
+    assert result == {"loss": 0.05}
+
+    runs = storage.list_by_function("compute_loss")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.inputs == {"learning_rate": 0.02}
+    assert run.metrics == {"loss": 0.05}
+    assert run.duration_sec >= 0.0
+
+
+def test_track_records_async_function_exception(storage):
+    @track(storage=storage)
+    async def failing_task():
+        raise ValueError("Async task failed")
+
+    with pytest.raises(ValueError, match="Async task failed"):
+        asyncio.run(failing_task())
+
+    runs = storage.list_by_function("failing_task")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.other["status"] == "failed"
+    assert run.other["error_type"] == "ValueError"
+    assert run.other["error_message"] == "Async task failed"
+    assert run.duration_sec >= 0.0
+
+
+def test_track_preserves_async_function_metadata(storage):
+    @track(storage=storage)
+    async def compute():
+        """Calculate something."""
+        return {"result": 42}
+
+    assert inspect.iscoroutinefunction(compute)
+    assert compute.__name__ == "compute"
+    assert compute.__doc__ == "Calculate something."

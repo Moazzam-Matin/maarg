@@ -112,6 +112,7 @@ def export_csv(
         "duration_sec",
         "run_id",
         "timestamp",
+        "parent_run_id",
     ]
 
     with destination.open("w", encoding="utf-8", newline="") as file:

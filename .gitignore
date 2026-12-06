@@ -41,3 +41,6 @@ temp_check.db
 
 # maarg local tracking data
 .maarg/
+
+# Mypy daemon state
+.dmypy.json

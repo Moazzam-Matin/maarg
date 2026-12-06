@@ -31,6 +31,7 @@ class Run:
     timestamp: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
+    parent_run_id: str | None = None
 
 
     def __repr__(self) -> str:

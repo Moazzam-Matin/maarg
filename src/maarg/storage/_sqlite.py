@@ -25,7 +25,7 @@ DEFAULT_DB_PATH = Path(".maarg") / "runs.db"
 # SELECT — avoids relying on "SELECT *" matching table order by accident.
 _COLUMNS = (
     "run_id", "function", "experiment", "timestamp", "duration_sec",
-    "inputs", "metrics", "artifacts", "other",
+    "inputs", "metrics", "artifacts", "other", "parent_run_id",
 )
 
 _CREATE_TABLE_SQL = """
@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS runs (
     inputs TEXT NOT NULL,
     metrics TEXT NOT NULL,
     artifacts TEXT NOT NULL,
-    other TEXT NOT NULL
+    other TEXT NOT NULL,
+    parent_run_id TEXT
 )
 """
 _CREATE_INDEX_SQL = (
@@ -68,12 +69,20 @@ class SQLiteStorage(StorageBackend):
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.db_path)
+        return sqlite3.connect(self.db_path, timeout=30)
 
     def _init_schema(self) -> None:
         conn = self._connect()
         try:
+            conn.execute("PRAGMA journal_mode=WAL")
             conn.execute(_CREATE_TABLE_SQL)
+            columns = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+            }
+
+            if "parent_run_id" not in columns:
+                conn.execute("ALTER TABLE runs ADD COLUMN parent_run_id TEXT")
             for sql in _CREATE_INDEX_SQL:
                 conn.execute(sql)
             conn.commit()
@@ -94,12 +103,13 @@ class SQLiteStorage(StorageBackend):
             json.dumps(run.metrics),
             json.dumps(run.artifacts),
             json.dumps(run.other),
+            run.parent_run_id,
         )
 
     @staticmethod
     def _row_to_run(row: tuple) -> Run:
         (run_id, function, experiment, timestamp, duration_sec,
-         inputs_json, metrics_json, artifacts_json, other_json) = row
+         inputs_json, metrics_json, artifacts_json, other_json, parent_run_id) = row
         return Run(
             run_id=run_id,
             function=function,
@@ -110,6 +120,7 @@ class SQLiteStorage(StorageBackend):
             metrics=json.loads(metrics_json),
             artifacts=json.loads(artifacts_json),
             other=json.loads(other_json),
+            parent_run_id=parent_run_id,
         )
 
     # ── StorageBackend implementation ────────────────────────────────
