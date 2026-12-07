@@ -2,9 +2,12 @@
 
 import asyncio
 import inspect
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 
 import pytest
 
+import maarg._tracking as tracking_module
 from maarg._exceptions import MaargTrackingError, MaargTrackingWarning
 from maarg._tracking import track
 from maarg.storage._sqlite import SQLiteStorage
@@ -37,6 +40,303 @@ def test_track_bare_decorator_records_run(storage):
     assert run.inputs == {"learning_rate": 0.02}
     assert run.metrics == {"loss": 0.05}
     assert run.duration_sec >= 0.0
+
+
+def test_track_restores_parent_context_after_child(storage):
+    @track(storage=storage)
+    def child_task():
+        return {"result": 1}
+
+    @track(storage=storage)
+    def parent_task():
+        child_task()
+        child_task()
+        return {"result": 2}
+
+    parent_task()
+
+    parent_run = storage.list_by_function("parent_task")[0]
+    child_runs = storage.list_by_function("child_task")
+
+    assert len(child_runs) == 2
+
+    for child_run in child_runs:
+        assert child_run.parent_run_id == parent_run.run_id
+
+
+def test_track_records_parent_child_relationship(storage):
+    @track(storage=storage)
+    def child_task():
+        return {"child_metric": 0.95}
+
+    @track(storage=storage)
+    def parent_task():
+        child_task()
+        return {"parent_metric": 0.90}
+
+    parent_task()
+
+    parent_runs = storage.list_by_function("parent_task")
+    child_runs = storage.list_by_function("child_task")
+
+    assert len(parent_runs) == 1
+    assert len(child_runs) == 1
+
+    parent_run = parent_runs[0]
+    child_run = child_runs[0]
+
+    assert parent_run.parent_run_id is None
+    assert child_run.parent_run_id == parent_run.run_id
+
+
+def test_track_records_async_parent_child_relationship(storage):
+    @track(storage=storage)
+    async def child_task():
+        return {"child_metric": 0.95}
+
+    @track(storage=storage)
+    async def parent_task():
+        await child_task()
+        return {"parent_metric": 0.90}
+
+    asyncio.run(parent_task())
+
+    parent_run = storage.list_by_function("parent_task")[0]
+    child_run = storage.list_by_function("child_task")[0]
+
+    assert parent_run.parent_run_id is None
+    assert child_run.parent_run_id == parent_run.run_id
+
+
+def test_track_records_sync_parent_async_child_relationship(storage):
+    @track(storage=storage)
+    async def child_task():
+        return {"child_metric": 0.95}
+
+    @track(storage=storage)
+    def parent_task():
+        asyncio.run(child_task())
+        return {"parent_metric": 0.90}
+
+    parent_task()
+
+    parent_run = storage.list_by_function("parent_task")[0]
+    child_run = storage.list_by_function("child_task")[0]
+
+    assert child_run.parent_run_id == parent_run.run_id
+
+
+def test_track_records_async_parent_sync_child_relationship(storage):
+    @track(storage=storage)
+    def child_task():
+        return {"child_metric": 0.95}
+
+    @track(storage=storage)
+    async def parent_task():
+        child_task()
+        return {"parent_metric": 0.90}
+
+    asyncio.run(parent_task())
+
+    parent_run = storage.list_by_function("parent_task")[0]
+    child_run = storage.list_by_function("child_task")[0]
+
+    assert child_run.parent_run_id == parent_run.run_id
+
+
+def test_track_isolates_concurrent_async_parent_contexts(storage):
+    @track(storage=storage)
+    async def child_task():
+        await asyncio.sleep(0.01)
+        return {"result": 1}
+
+    @track(storage=storage)
+    async def parent_task(task_id):
+        await child_task()
+        return {"task_id": task_id}
+
+    async def run_tasks():
+        await asyncio.gather(
+            parent_task("parent_a"),
+            parent_task("parent_b"),
+        )
+
+    asyncio.run(run_tasks())
+
+    parent_runs = storage.list_by_function("parent_task")
+    child_runs = storage.list_by_function("child_task")
+
+    assert len(parent_runs) == 2
+    assert len(child_runs) == 2
+
+    parent_ids = {run.run_id for run in parent_runs}
+    child_parent_ids = {run.parent_run_id for run in child_runs}
+
+    assert None not in child_parent_ids
+    assert child_parent_ids == parent_ids
+
+
+def test_track_restores_parent_context_after_child_exception(storage):
+    @track(storage=storage)
+    def child(value):
+        if value == "bad":
+            raise ValueError("child failed")
+        return value
+
+    @track(storage=storage)
+    def parent():
+        try:
+            child("bad")
+        except ValueError:
+            pass
+
+        child("good")
+
+    parent()
+
+    parent_runs = storage.list_by_function("parent")
+    child_runs = storage.list_by_function("child")
+
+    parent_run = parent_runs[0]
+
+    assert len(child_runs) == 2
+    assert all(run.parent_run_id == parent_run.run_id for run in child_runs)
+
+
+def test_track_clears_parent_context_after_parent_exception(storage):
+    @track(storage=storage)
+    def failing_parent():
+        raise RuntimeError("parent failed")
+
+    @track(storage=storage)
+    def standalone():
+        return "success"
+
+    with pytest.raises(RuntimeError, match="parent failed"):
+        failing_parent()
+
+    standalone()
+
+    parent_run = storage.list_by_function("failing_parent")[0]
+    standalone_run = storage.list_by_function("standalone")[0]
+
+    assert parent_run.parent_run_id is None
+    assert standalone_run.parent_run_id is None
+
+
+def test_track_restores_async_context_after_exceptions(storage):
+    @track(storage=storage)
+    async def child(value):
+        if value == "bad":
+            raise ValueError("child failed")
+        return value
+
+    @track(storage=storage)
+    async def failing_parent():
+        try:
+            await child("bad")
+        except ValueError:
+            pass
+
+        await child("good")
+
+        raise RuntimeError("parent failed")
+
+    @track(storage=storage)
+    async def standalone():
+        return "success"
+
+    async def run_scenario():
+        with pytest.raises(RuntimeError, match="parent failed"):
+            await failing_parent()
+
+        await standalone()
+
+    asyncio.run(run_scenario())
+
+    parent_run = storage.list_by_function("failing_parent")[0]
+    standalone_run = storage.list_by_function("standalone")[0]
+    child_runs = storage.list_by_function("child")
+
+    assert len(child_runs) == 2
+    assert all(run.parent_run_id == parent_run.run_id for run in child_runs)
+    assert parent_run.parent_run_id is None
+    assert standalone_run.parent_run_id is None
+
+
+def test_track_thread_pool_does_not_implicitly_propagate_context(storage):
+    @track(storage=storage)
+    def child():
+        return "child result"
+
+    @track(storage=storage)
+    def parent():
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(child)
+            future.result()
+
+    parent()
+
+    parent_run = storage.list_by_function("parent")[0]
+    child_run = storage.list_by_function("child")[0]
+
+    assert parent_run.parent_run_id is None
+    assert child_run.parent_run_id is None
+
+
+def test_track_thread_pool_with_explicit_context_propagation(storage):
+    @track(storage=storage)
+    def child():
+        return "child result"
+
+    @track(storage=storage)
+    def parent():
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            context = copy_context()
+            future = executor.submit(context.run, child)
+            future.result()
+
+    parent()
+
+    parent_run = storage.list_by_function("parent")[0]
+    child_run = storage.list_by_function("child")[0]
+
+    assert parent_run.parent_run_id is None
+    assert child_run.parent_run_id == parent_run.run_id
+
+
+def test_track_thread_pool_isolates_concurrent_parent_contexts(storage):
+    @track(storage=storage)
+    def child():
+        return "child result"
+
+    @track(storage=storage)
+    def parent(value):
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            context = copy_context()
+            future = executor.submit(context.run, child)
+            future.result()
+
+        return value
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(parent, "parent_a"),
+            executor.submit(parent, "parent_b"),
+        ]
+
+        for future in futures:
+            future.result()
+
+    parent_runs = storage.list_by_function("parent")
+    child_runs = storage.list_by_function("child")
+
+    parent_ids = {run.run_id for run in parent_runs}
+    child_parent_ids = {run.parent_run_id for run in child_runs}
+
+    assert len(parent_runs) == 2
+    assert len(child_runs) == 2
+    assert child_parent_ids == parent_ids
 
 
 def test_tracking_save_failure_does_not_replace_success_result():
@@ -104,7 +404,7 @@ def test_track_with_custom_experiment_and_limits(storage):
     def train(epochs, dataset, desc):
         return {"accuracy": 0.98, "status": "done"}
 
-    train(10, LargeDataset(), desc="a-very-long-description-string-exceeding-limit")
+    train(10, LargeDataset(), desc="x" * 60)
 
     runs = storage.list_by_experiment("exp-custom")
     assert len(runs) == 1
@@ -249,3 +549,89 @@ def test_track_preserves_async_function_metadata(storage):
     assert inspect.iscoroutinefunction(compute)
     assert compute.__name__ == "compute"
     assert compute.__doc__ == "Calculate something."
+
+
+
+def test_capture_failure_strict_false_preserves_result(storage, monkeypatch):
+    def failing_split_output(*args, **kwargs):
+        raise RuntimeError("capture failed")
+
+    monkeypatch.setattr(
+        tracking_module,
+        "split_output",
+        failing_split_output,
+    )
+
+    @track(storage=storage, strict=False)
+    def compute():
+        return {"accuracy": 0.95}
+
+    with pytest.warns(MaargTrackingWarning, match="Failed to capture output"):
+        result = compute()
+
+    assert result == {"accuracy": 0.95}
+
+
+def test_capture_failure_strict_true_raises_tracking_error(storage, monkeypatch):
+    def failing_split_output(*args, **kwargs):
+        raise RuntimeError("capture failed")
+
+    monkeypatch.setattr(
+        tracking_module,
+        "split_output",
+        failing_split_output,
+    )
+
+    @track(storage=storage, strict=True)
+    def compute():
+        return {"accuracy": 0.95}
+
+    with pytest.raises(MaargTrackingError) as exc_info:
+        compute()
+
+    assert "Failed to capture output" in str(exc_info.value)
+    assert isinstance(exc_info.value.__cause__, RuntimeError)
+    assert str(exc_info.value.__cause__) == "capture failed"
+
+
+def test_capture_failure_does_not_replace_function_exception(storage, monkeypatch):
+    def failing_split_output(*args, **kwargs):
+        raise RuntimeError("capture failed")
+
+    monkeypatch.setattr(
+        tracking_module,
+        "split_output",
+        failing_split_output,
+    )
+
+    @track(storage=storage, strict=True)
+    def compute():
+        raise ValueError("original function error")
+
+    with pytest.raises(ValueError, match="original function error"):
+        compute()
+
+
+def test_async_capture_failure_strict_false_preserves_result(storage, monkeypatch):
+    def failing_split_output(*args, **kwargs):
+        raise RuntimeError("capture failed")
+
+    monkeypatch.setattr(
+        tracking_module,
+        "split_output",
+        failing_split_output,
+    )
+
+    @track(storage=storage, strict=False)
+    async def compute():
+        return {"accuracy": 0.95}
+
+    with pytest.warns(MaargTrackingWarning, match="Failed to capture output"):
+        result = asyncio.run(compute())
+
+    assert result == {"accuracy": 0.95}
+
+    runs = storage.list_by_function("compute")
+    assert len(runs) == 1
+    assert runs[0].metrics == {}
+    assert runs[0].other == {}

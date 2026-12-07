@@ -2,6 +2,7 @@
 
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -128,6 +129,30 @@ def test_wal_mode_is_enabled(tmp_path):
     assert result[0].lower() == "wal"
 
 
+def test_relative_db_path_is_resolved_at_initialization(
+    tmp_path, monkeypatch
+):
+    initial_dir = tmp_path / "initial"
+    other_dir = tmp_path / "other"
+
+    initial_dir.mkdir()
+    other_dir.mkdir()
+
+    monkeypatch.chdir(initial_dir)
+
+    storage = SQLiteStorage(db_path="relative/runs.db")
+
+    expected_path = (initial_dir / "relative" / "runs.db").resolve()
+    assert storage.db_path == expected_path
+
+    monkeypatch.chdir(other_dir)
+
+    run = make_run()
+    storage.save(run)
+
+    assert storage.get_by_id(run.run_id) is not None
+
+
 # ── save + get_by_id ─────────────────────────────────────────────────
 
 def test_save_and_get_by_id_round_trips_a_run(storage):
@@ -186,6 +211,20 @@ def test_nested_fields_survive_json_round_trip(storage):
     assert retrieved.inputs == {"layers": [128, 64], "config": {"beta1": 0.9}}
     assert retrieved.artifacts == [{"name": "chart", "path": "x.png", "type": "chart"}]
     assert retrieved.other == {"status": "converged", "flag": True}
+
+
+def test_concurrent_saves(storage):
+    runs = [make_run() for _ in range(20)]
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        list(executor.map(storage.save, runs))
+
+    saved_runs = storage.list_all()
+
+    assert len(saved_runs) == 20
+    assert {run.run_id for run in saved_runs} == {
+        run.run_id for run in runs
+    }
 
 
 # ── list_by_function / list_by_experiment / list_all ────────────────

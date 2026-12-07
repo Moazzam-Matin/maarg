@@ -64,7 +64,7 @@ class SQLiteStorage(StorageBackend):
     """SQLite-backed implementation of StorageBackend."""
 
     def __init__(self, db_path: str | Path = DEFAULT_DB_PATH):
-        self.db_path = Path(db_path)
+        self.db_path = Path(db_path).expanduser().resolve()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 

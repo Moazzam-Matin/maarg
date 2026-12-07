@@ -26,7 +26,7 @@ def test_small_scalars_are_loggable():
 
 
 def test_oversized_string_is_not_loggable():
-    huge_string = "x" * 5000  # well over the 1000-byte default
+    huge_string = "x" * (32 * 1024 + 1)
     assert not is_loggable(huge_string)
 
 
@@ -57,7 +57,7 @@ def test_custom_collection_length_limit_is_respected():
 
 def test_nested_collection_checks_every_item_recursively():
     # Small collection, but contains one item that's individually too big
-    value = ["ok", "x" * 5000]
+    value = ["ok", "x" * (32 * 1024 + 1)]
     assert not is_loggable(value)
 
 
@@ -94,7 +94,7 @@ def test_filter_inputs_keeps_only_loggable_entries():
         "learning_rate": 0.01,
         "epochs": 10,
         "dataset": Dataset(),
-        "huge_blob": "x" * 5000,
+        "huge_blob": "x" * (32 * 1024 + 1),
     }
     result = filter_inputs(args)
 
@@ -319,3 +319,158 @@ def test_split_output_with_non_string_nested_key():
     assert metrics == {}
     assert artifacts == []
     assert other == {"metrics": repr(output["metrics"])[:200]}
+
+
+
+def test_is_loggable_handles_circular_list():
+    value = []
+    value.append(value)
+
+    assert not is_loggable(value)
+
+
+def test_is_loggable_handles_circular_dict():
+    value = {}
+    value["self"] = value
+
+    assert not is_loggable(value)
+
+
+def test_split_output_handles_circular_list():
+    value = []
+    value.append(value)
+
+    metrics, artifacts, other = split_output(value, artifacts_dir="unused")
+
+    assert metrics == {}
+    assert artifacts == []
+    assert "result" in other
+
+
+def test_split_output_handles_circular_dict():
+    value = {}
+    value["self"] = value
+
+    metrics, artifacts, other = split_output(value, artifacts_dir="unused")
+
+    assert metrics == {}
+    assert artifacts == []
+    assert "self" in other
+
+
+def test_split_output_handles_repr_failure():
+    class BrokenRepr:
+        def __repr__(self):
+            raise RuntimeError("repr failed")
+
+    metrics, artifacts, other = split_output(
+        BrokenRepr(),
+        artifacts_dir="unused",
+    )
+
+    assert metrics == {}
+    assert artifacts == []
+    assert "result" in other
+
+
+def test_split_output_handles_serializer_check_failure():
+    class CustomResult:
+        pass
+
+    def broken_check(value):
+        raise RuntimeError("serializer check failed")
+
+    _register_serializer(broken_check, lambda *args: "", "custom")
+
+    try:
+        metrics, artifacts, other = split_output(
+            CustomResult(),
+            artifacts_dir="unused",
+        )
+    finally:
+        from maarg._capture import _SERIALIZERS
+        _SERIALIZERS.pop()
+
+    assert metrics == {}
+    assert artifacts == []
+    assert "result" in other
+
+
+def test_split_output_handles_serializer_failure(tmp_path):
+    class CustomResult:
+        pass
+
+    def serialize(value, name, artifacts_dir):
+        raise RuntimeError("serialization failed")
+
+    _register_serializer(
+        CustomResult,
+        serialize,
+        "custom",
+    )
+
+    try:
+        metrics, artifacts, other = split_output(
+            CustomResult(),
+            artifacts_dir=tmp_path,
+        )
+    finally:
+        from maarg._capture import _SERIALIZERS
+        _SERIALIZERS.pop()
+
+    assert metrics == {}
+    assert artifacts == []
+    assert "result" in other
+
+
+def test_is_loggable_handles_shared_references():
+    shared = [1, 2]
+    value = [shared, shared]
+
+    assert is_loggable(value)
+
+
+def test_split_output_handles_shared_references():
+    shared = {"accuracy": 0.95}
+    output = {"first": shared, "second": shared}
+
+    metrics, artifacts, other = split_output(
+        output,
+        artifacts_dir="unused",
+    )
+
+    assert metrics == output
+    assert artifacts == []
+    assert other == {}
+
+
+
+def test_string_limit_uses_utf8_byte_length():
+    assert is_loggable("a" * 1000, max_scalar_bytes=1000)
+    assert not is_loggable("a" * 1001, max_scalar_bytes=1000)
+
+
+def test_string_limit_handles_multibyte_utf8():
+    value = "€" * 333
+
+    assert len(value.encode("utf-8")) == 999
+    assert is_loggable(value, max_scalar_bytes=999)
+    assert not is_loggable(value, max_scalar_bytes=998)
+
+
+def test_default_limit_accepts_prompt_sized_string():
+    value = "a" * (32 * 1024)
+
+    assert is_loggable(value)
+
+
+def test_default_limit_rejects_string_over_32_kib():
+    value = "a" * (32 * 1024 + 1)
+
+    assert not is_loggable(value)
+
+
+def test_string_with_invalid_unicode_is_not_loggable():
+    value = "\ud800"
+
+    assert not is_loggable(value)
