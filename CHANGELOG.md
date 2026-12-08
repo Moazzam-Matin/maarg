@@ -2,6 +2,29 @@
 
 All notable changes to maarg are documented here.
 
+## [0.5.0] — 2026-12-08
+
+### Added
+
+- Added support for tracking asynchronous functions with `@track`, including execution results, exceptions, and duration.
+- Added automatic parent-child execution tracking for nested synchronous and asynchronous functions.
+- Added `parent_run_id` to execution records to preserve parent-child relationships in storage.
+- Added SQLite schema migration to support existing databases with parent-child tracking.
+
+### Changed
+
+- Enabled SQLite Write-Ahead Logging (WAL) and connection timeouts to improve database reliability under concurrent access.
+- Resolved relative database paths to absolute paths and automatically created missing parent directories.
+- Increased the default maximum scalar capture size from 1,000 bytes to 32 KiB to accommodate prompt-sized strings and larger outputs.
+- Changed string-size checks to use UTF-8 byte length rather than Python object size.
+
+### Improved
+
+- Added cycle detection to prevent recursive collections from breaking output capture.
+- Made representation and custom serializer failures safer, preventing capture errors from unnecessarily interrupting application execution.
+- Improved capture failure handling to preserve application results and exceptions according to `strict` mode.
+- Added regression tests for asynchronous tracking, parent-child execution, SQLite reliability, capture safety, and prompt-sized strings.
+
 ## [0.4.3] — 2026-12-05
 
 ### Added
