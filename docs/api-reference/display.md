@@ -1,0 +1,121 @@
+# Comparison and Display
+
+maarg provides utilities to compare multiple executions and present run data in a readable format.
+
+## `compare()`
+
+Builds a side-by-side comparison of inputs, metrics, and execution status across multiple runs.
+
+```python
+compare(runs: Sequence[Run]) -> dict
+```
+
+### Parameters
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `runs` | `Sequence[Run]` | Runs to compare |
+
+### Example
+
+```python
+from maarg import compare, display, get_runs
+
+runs = get_runs(experiment="recommendation-models")
+
+comparison = compare(runs)
+display(comparison)
+```
+
+### Return value
+
+Returns a dictionary containing:
+
+| Key | Description |
+| --- | --- |
+| `run_ids` | Run IDs in the same order as the supplied runs |
+| `inputs` | Input parameters, with one value per run |
+| `metrics` | Recorded metrics, with one value per run |
+| `status` | Execution status (`success` or `failed`) for each run |
+
+If a run does not contain a particular input or metric, its value is represented as `None`.
+
+An empty sequence produces an empty comparison:
+
+```python
+{
+    "run_ids": [],
+    "inputs": {},
+    "metrics": {},
+    "status": []
+}
+```
+
+## `display()`
+
+Displays maarg results in a readable format.
+
+```python
+display(
+    result: Run | Sequence[Run] | dict[str, Any] | None
+) -> None
+```
+
+### Parameters
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `result` | `Run`, `Sequence[Run]`, `dict`, or `None` | Result to display |
+
+### Supported inputs
+
+**A single `Run`**
+
+```python
+from maarg import display, get_runs
+
+runs = get_runs()
+display(runs[0])
+```
+
+Displays run metadata, inputs, metrics, artifacts, and other outputs.
+
+**A sequence of runs** ---
+
+```python
+display(runs)
+```
+
+Displays a summary of the runs, including their function, experiment, run ID, status, duration, and metrics.
+
+**A comparison dictionary** ---
+
+```python
+comparison = compare(runs)
+display(comparison)
+```
+
+Displays the comparison of inputs, metrics, and execution status.
+
+**`None`**
+
+```python
+display(None)
+```
+
+Displays a message indicating that there are no runs to display.
+
+### Output environments
+
+- **Jupyter notebooks:** Uses HTML formatting for run details, run lists, and comparisons.
+- **Terminal:** Prints a text representation of the supplied result.
+
+### Errors
+
+`display()` raises `TypeError` when the supplied value is not a supported input or when a comparison dictionary has an invalid structure.
+
+A comparison dictionary must contain `run_ids`, `inputs`, `metrics`, and `status`, with corresponding value lists matching the number of run IDs.
+
+---
+
+[Back to API Reference](index.md)

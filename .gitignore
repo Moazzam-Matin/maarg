@@ -44,3 +44,6 @@ temp_check.db
 
 # Mypy daemon state
 .dmypy.json
+
+# MkDocs generated website
+/site/

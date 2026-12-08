@@ -10,6 +10,7 @@
 
 <div align="center">
 
+[![Documentation](https://img.shields.io/badge/docs-online-blue?logo=readthedocs&logoColor=white)](https://moazzam-matin.github.io/maarg/)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/maarg?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/maarg)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/maarg?label=PyPI%20downloads&color=blue)](https://pypi.org/project/maarg/)
 [![PyPI](https://img.shields.io/pypi/v/maarg.svg)](https://pypi.org/project/maarg/)
