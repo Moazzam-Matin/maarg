@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maarg"
-version = "0.4.3"
-description = "Lightweight experiment tracking for Python with zero boilerplate — automatically capture inputs, metrics, artifacts, execution time, and failures with a simple decorator."
+version = "0.5.0"
+description = "Lightweight execution tracking and observability for Python applications — automatically capture inputs, outputs, execution time, failures, and nested runs with a simple decorator."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "Apache-2.0"
@@ -13,16 +13,17 @@ authors = [
     {name = "Moazzam Matin"}
 ]
 keywords = [
+    "execution-tracking",
+    "observability",
     "experiment-tracking",
     "machine-learning",
     "mlops",
-    "experiment-management",
-    "tracking",
-    "decorator",
     "python",
+    "async",
+    "decorator",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
