@@ -85,7 +85,7 @@ Automatically captures supported function inputs, including scalars and common c
 
 ### 📊 Automatic Metrics
 
-Function outputs are automatically captured as metrics, including structured dictionary results with nested JSON-compatible values.
+Numeric function outputs are automatically recorded as metrics, while JSON-compatible dictionary outputs preserve their nested structure.
 
 ### 📦 Artifact Capture
 
@@ -94,6 +94,18 @@ Capture supported artifacts such as Matplotlib figures and store them alongside 
 ### ⏱️ Execution Tracking
 
 Every run records its execution duration, giving you a simple way to understand how long experiments take.
+
+### ⚡ Async Tracking
+
+Track asynchronous functions with `@track`, including execution duration, results, and exceptions.
+
+### 🔗 Parent-Child Execution Tracking
+
+Automatically capture relationships between nested tracked functions.
+
+### ⚙️ Configurable Capture
+
+Control experiment names, storage, artifact locations, capture limits, and failure behavior through `@track` options. Capture safeguards help keep unsupported, oversized, and circular objects from disrupting tracking.
 
 ### ❌ Failure Tracking
 
@@ -119,55 +131,6 @@ Inspect experiment results directly in your terminal or Jupyter Notebook using `
 
 Export experiment runs to JSON or CSV using `export_json()` and `export_csv()`. JSON preserves nested data structures, while CSV provides one row per run with nested values serialized as JSON strings.
 
-### ⚙️ Configurable Capture
-
-Control experiment names, storage, artifact locations, capture limits, and failure behavior through `@track` options.
-
-## How It Works
-
-`maarg` works by wrapping your experiment function with the `@track` decorator. When the function runs, `maarg` observes the execution and automatically captures the information that matters for the run.
-
-### 1. Decorate
-
-Add `@track` to the function you want to track.
-
-```python
-@track
-def train_model(...):
-    ...
-```
-
-### 2. Run
-
-Call your function normally. Your experiment code doesn't need to know that `maarg` is tracking it.
-
-```python
-train_model()
-```
-
-### 3. Capture
-
-During execution, `maarg` captures supported information such as:
-
-* Function inputs
-* Numeric and structured dictionary outputs as metrics
-* Artifacts
-* Execution duration
-* Run status
-* Failure details when an experiment fails
-
-### 4. Store
-
-The completed run is stored locally in SQLite by default:
-
-```text
-.maarg/runs.db
-```
-
-You can then retrieve and work with your runs through the `maarg` query API.
-
-**Your experiment code stays focused on the experiment. `maarg` handles the tracking.**
-
 ## Workflow
 
 <p align="center">
@@ -178,81 +141,9 @@ You can then retrieve and work with your runs through the `maarg` query API.
   </picture>
 </p>
 
-## Project Structure
-
-```text
-maarg/
-├── .github/
-│   └── workflows/
-│       └── ci.yaml
-│
-├── docs/
-│
-├── src/
-│   └── maarg/
-│       ├── __init__.py
-│       ├── _capture.py
-│       ├── _convenience.py
-|       ├── _display.py
-│       ├── _exceptions.py
-|       ├── _export.py
-│       ├── _models.py
-│       ├── _query.py
-│       ├── _tracking.py
-│       └── storage/
-│           ├── __init__.py
-│           ├── _base.py
-│           └── _sqlite.py
-│
-├── tests/
-│   ├── test_capture.py
-│   ├── test_convenience.py
-|   ├── test_display.py
-|   ├── test_export.py
-│   ├── test_models.py
-│   ├── test_query.py
-│   ├── test_storage.py
-│   └── test_tracking.py
-│
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── LICENSE
-├── PLANNING.md
-├── README.md
-└── pyproject.toml
-```
-
-* `src/maarg/` — Core `maarg` package.
-* `_tracking.py` — Implements the `@track` decorator and run lifecycle.
-* `_capture.py` — Handles input, output, and artifact capture.
-* `_models.py` — Core run data model.
-* `_query.py` — Query, filter, compare, and ranking logic.
-* `_convenience.py` — Storage-aware public query helpers.
-* `_exceptions.py` — `maarg` exceptions and warnings.
-* `_display.py` — Formats and displays runs and comparisons.
-* `_export.py` — Exports runs to JSON and CSV.
-* `storage/` — Storage abstraction and SQLite implementation.
-
-The `tests/` directory covers tracking, capture, models, querying, convenience APIs, storage, result presentation, and export functionality.
-
 ## Tracking
 
 The `@track` decorator is the core of `maarg`. Add it to an experiment function and `maarg` automatically records the execution as a run.
-
-### Basic Tracking
-
-The simplest form is:
-
-```python
-from maarg import track
-
-@track
-def train_model(learning_rate=0.01, epochs=10):
-    accuracy = 0.92
-    return accuracy
-```
-
-Every time `train_model()` runs, `maarg` records a new run.
 
 ### Custom Experiment Names
 
@@ -266,6 +157,42 @@ def train_model(learning_rate=0.01):
 
 This allows multiple functions to be grouped under the same experiment.
 
+### Async Tracking
+
+`@track` also supports asynchronous functions. It records execution duration, results, and exceptions just as it does for synchronous functions.
+
+```python
+import asyncio
+from maarg import track
+
+@track
+async def train_model(learning_rate=0.01, epochs=10):
+    await asyncio.sleep(1)
+    return 0.92
+
+asyncio.run(train_model())
+```
+
+### Parent-Child Execution Tracking
+
+When a tracked function calls another tracked function, `maarg` automatically records their parent-child relationship.
+
+```python
+from maarg import track
+
+@track
+def train_model():
+    return evaluate_model()
+
+@track
+def evaluate_model():
+    return 0.92
+
+train_model()
+```
+
+The `evaluate_model` run is recorded as a child of the `train_model` run.
+
 ### Tracking Options
 
 `@track` supports additional options for controlling how runs are captured and stored:
@@ -275,7 +202,7 @@ This allows multiple functions to be grouped under the same experiment.
     experiment="model-training",
     storage=storage,
     artifacts_dir="artifacts",
-    max_scalar_bytes=1000,
+    max_scalar_bytes=32 * 1024,
     max_collection_length=20,
     strict=False,
 )
@@ -283,23 +210,25 @@ def train_model(learning_rate=0.01, epochs=10):
     return 0.92
 ```
 
-| Option                  | Description                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `experiment`            | Name used to group related runs. Defaults to the function name.                  |
-| `storage`               | Storage backend used to persist the run.                                         |
-| `artifacts_dir`         | Directory used for captured artifacts.                                           |
-| `max_scalar_bytes`      | Maximum size for captured scalar values.                                         |
-| `max_collection_length` | Maximum number of elements captured from supported collections.                  |
-| `strict`                | Controls whether successful-run persistence failures raise `MaargTrackingError`. |
+| Option | Description |
+| --- | --- |
+| `experiment` | Name used to group related runs. Defaults to the function name. |
+| `storage` | Storage backend used to persist the run. |
+| `artifacts_dir` | Directory used for captured artifacts. |
+| `max_scalar_bytes` | Maximum captured scalar size; defaults to 32 KiB. Strings use UTF-8 bytes. |
+| `max_collection_length` | Maximum number of elements captured from supported collections. |
+| `strict` | Controls whether output-capture and successful-run persistence failures raise `MaargTrackingError` or produce a warning. |
 
 ### What Gets Recorded
 
 For each tracked execution, `maarg` can record:
 
 * Function inputs
-* Numeric and structured dictionary outputs as metrics
+* Numeric outputs as metrics
+* Structured dictionary outputs
 * Other supported outputs
 * Artifacts
+* Parent Run ID — Identifies the parent run when a tracked function is called from another tracked function. Top-level runs have no parent run ID.
 * Execution duration
 * Run status
 * Exception type and message for failed runs
@@ -397,33 +326,20 @@ The query API works with both stored runs and in-memory `Run` objects, making it
 
 `maarg` provides built-in utilities to make experiment results easier to inspect in terminals and Jupyter Notebooks.
 
-### Display Runs
+### Display Runs and Comparisons
 
-Use `display()` to present a single run or multiple runs in a readable format.
+Use `display()` to inspect individual runs, multiple runs, or the comparison returned by `compare()`.
 
 ```python
-from maarg import get_runs, display
+from maarg import get_runs, compare, display
 
 runs = get_runs(function="train_model")
 
+# Display runs
 display(runs)
-```
 
-You can also display an individual run:
-
-```python
-display(runs[0])
-```
-
-### Display Comparisons
-
-Use `display()` with the dictionary returned by `compare()` to present selected runs side by side.
-
-```python
-from maarg import compare, display
-
+# Display a comparison
 comparison = compare(runs)
-
 display(comparison)
 ```
 
@@ -438,9 +354,7 @@ display(comparison)
 
 ## Exporting Runs
 
-You can export tracked runs to JSON or CSV for external analysis, reporting, or archiving.
-
-Both export functions accept a single `Run` object or a sequence of runs and create parent directories when needed.
+Export tracked runs to JSON or CSV for external analysis, reporting, or archiving.
 
 ### Export to JSON
 
@@ -452,16 +366,6 @@ from maarg import get_runs, export_json
 runs = get_runs(function="train_model")
 
 export_json(runs, "results.json")
-```
-
-A single `Run` is exported as a JSON object, while a sequence of runs is exported as a JSON array. Nested dictionaries, lists, numbers, booleans, and `None` values are preserved.
-
-```python
-# Export a single run
-export_json(runs[0], "results/single_run.json")
-
-# Export multiple runs
-export_json(runs, "results/all_runs.json")
 ```
 
 ### Export to CSV
@@ -476,21 +380,7 @@ runs = get_runs(function="train_model")
 export_csv(runs, "results.csv")
 ```
 
-Each column corresponds to a field in the `Run` object. Nested fields such as `inputs`, `metrics`, `artifacts`, and `other` are serialized as JSON strings within their CSV cells.
-
-You can reconstruct these nested values using Python's `json` module:
-
-```python
-import csv
-import json
-
-with open("results.csv", encoding="utf-8", newline="") as file:
-    for row in csv.DictReader(file):
-        metrics = json.loads(row["metrics"])
-        print(metrics)
-```
-
-Both functions support `str` and `Path` destinations. An empty sequence raises `ValueError`, and unsupported inputs raise `TypeError`.
+Both functions support exporting a single run or multiple runs and create parent directories when needed.
 
 ## Storage
 
@@ -525,183 +415,72 @@ storage = SQLiteStorage("experiments.db")
 
 ### Custom Storage Backends
 
-`maarg` separates tracking logic from persistence through the `StorageBackend` interface.
-
-This allows you to implement your own storage backend without changing how experiments are tracked.
-
-```python
-from maarg import StorageBackend, track
-
-class MyStorage(StorageBackend):
-    # Implement the required storage methods
-    ...
-
-storage = MyStorage()
-
-@track(storage=storage)
-def train_model():
-    return 0.92
-```
-
-The tracking layer remains the same regardless of which storage backend is used.
-
-### Storage Architecture
-
-```text
-@track
-   │
-   ├──────────────► Run Metadata
-   │                    │
-   │                    ▼
-   │              StorageBackend
-   │                    ├── SQLiteStorage
-   │                    │      └── .maarg/runs.db
-   │                    │
-   │                    └── Custom StorageBackend
-   │
-   └──────────────► Artifacts
-                        │
-                        ▼
-                   Artifacts Storage
-                        └── .maarg/artifacts/
-                               └── <run_id>/
-                                      └── *.png
-```
-
-Run metadata and artifacts are stored separately: SQLite stores the run information, while captured artifacts are saved in the artifact directory associated with each run.
+`maarg` separates tracking logic from persistence through the `StorageBackend` interface, allowing you to implement your own storage backend without changing how experiments are tracked.
 
 ## Capture & Failure Handling
 
-`maarg` is designed to capture useful experiment information without interrupting the experiment itself.
+`maarg` automatically captures supported experiment data while keeping tracking failures from unnecessarily interrupting your application.
 
-### Input Capture
+### Input & Output Capture
 
-`maarg` automatically captures supported function inputs, including:
+`maarg` captures supported function inputs, including scalars and common collections, and automatically records function outputs.
 
-* Integers, floats, booleans, strings, and `None`
-* Lists and tuples
-* Dictionaries
-* Nested supported collections
-
-To keep stored run data manageable, capture limits are applied to scalar values and collections. Unsupported or complex objects are safely skipped rather than serialized indiscriminately.
-
-### Output Capture
-
-Function outputs are recorded according to their type:
-
-| Output | Recorded As |
-| --- | --- |
-| Numeric scalar (`int` / `float`) | Metric |
-| Dictionary with JSON-compatible values | Structured metrics, preserving the original nested structure |
-| `bool`, `str`, or `None` returned outside a dictionary | Other |
-| Supported artifact | Artifact |
-| Unsupported object | Safe truncated representation |
-
-Dictionary outputs preserve JSON-compatible values — including numbers, booleans, strings, `None`, nested dictionaries, and lists—in `run.metrics`. This allows structured experiment results to be inspected without flattening their contents.
-
-Scalar numeric metrics remain available for querying and ranking through `top_n()` and `best_run()`.
+Numeric outputs are available as metrics, while JSON-compatible dictionary outputs preserve their nested structure. Unsupported or oversized values are handled safely using configurable capture limits.
 
 ### Artifact Capture
 
-`maarg` supports artifact serializers for objects that can be persisted separately from run metadata.
+`maarg` supports artifact serializers for objects that can be stored separately from run metadata.
 
-Currently, Matplotlib figures can be captured as PNG artifacts when the optional plotting dependencies are installed.
-
-Artifacts are stored separately from the SQLite run metadata:
-
-```text
-.maarg/
-├── runs.db
-└── artifacts/
-    └── <run_id>/
-        └── *.png
-```
+Matplotlib figures can be captured as PNG artifacts when the optional plotting dependencies are installed.
 
 ### Failure Handling
 
-If a tracked function raises an exception, `maarg` records the failed run when possible, including:
+When a tracked function raises an exception, `maarg` records the failed run when possible and re-raises the original exception unchanged.
 
-* Run status
-* Exception type
-* Exception message
-* Execution duration
-* Captured inputs
-
-The original exception is then re-raised unchanged, so adding tracking does not alter normal application error handling.
-
-If persistence of a failed run itself fails, `maarg` emits a `MaargTrackingWarning` and preserves the original exception.
-
-### Strict Mode
-
-By default, `maarg` treats tracking persistence as secondary to your experiment. If a successful run cannot be saved, `maarg` emits a `MaargTrackingWarning` and returns the original function result.
-
-Use `strict=True` when tracking persistence is required:
-
-```python
-@track(strict=True)
-def train_model():
-    return 0.92
-```
-
-With strict mode enabled, a failure to persist a **successful run** raises `MaargTrackingError` instead of returning the original result.
-
-For failed experiments, the original exception is always preserved and re-raised. If recording the failed run also fails, `maarg` emits a `MaargTrackingWarning` rather than replacing the original exception.
-
-In short:
-
-| Mode           | Successful run cannot be saved | Failed run cannot be saved            |
-| -------------- | ------------------------------ | ------------------------------------- |
-| `strict=False` | Warning + return result        | Warning + re-raise original exception |
-| `strict=True`  | `MaargTrackingError`           | Warning + re-raise original exception |
+By default, tracking and capture failures produce warnings rather than interrupting successful experiments. Set `strict=True` when capture or successful-run persistence failures should raise `MaargTrackingError`.
 
 ## Scope
 
-`maarg` is intentionally focused on lightweight, local experiment tracking.
+`maarg` focuses on lightweight, local-first experiment tracking for Python applications.
 
-### What `maarg` Does
+### What `maarg` Provides
 
-The current release focuses on:
+- Zero-boilerplate function tracking
+- Automatic input and output capture
+- Artifact capture
+- Execution timing and failure tracking
+- Local SQLite storage and pluggable storage backends
+- Querying, filtering, comparing, and ranking runs
+- Synchronous and asynchronous function tracking
 
-* Zero-boilerplate function tracking
-* Automatic input, numeric, and structured output capture
-* Artifact capture
-* Execution timing
-* Failure tracking
-* Local SQLite storage
-* Pluggable storage backends
-* Querying, filtering, comparing, and ranking runs
+### What `maarg` Does Not Provide
 
-### What `maarg` Does Not Try to Be
+`maarg` is not intended to be a full experiment management platform. It does not currently include:
 
-`maarg` does not currently provide:
+- A tracking server or web dashboard
+- Distributed or multi-machine tracking
+- Authentication or access control
+- A model registry
+- Built-in remote storage
+- Step-wise metric logging
+- Workflow orchestration
 
-* A tracking server
-* A web dashboard
-* Distributed or multi-machine experiment tracking
-* Authentication or permissions
-* A model registry
-* Remote storage backends
-* Step-wise or imperative metric logging
-* Free-form experiment tags
-* Workflow orchestration
-
-The goal is to keep the core library small, understandable, and useful without requiring infrastructure around it.
+The goal is to keep the core library lightweight and useful without requiring additional infrastructure.
 
 ## Roadmap
 
-`maarg` is intentionally evolving around the needs of lightweight experiment tracking.
+`maarg` is evolving around practical needs in lightweight experiment tracking.
 
-Potential future areas include:
+Potential future improvements include:
 
-* Additional storage backends
-* Capture hooks and callbacks
-* More artifact serializers
-* A CLI for common tracking and querying workflows
-* Experiment tags and metadata
-* Further improvements to querying and comparison
-* A separate dashboard or visualization layer
+- Additional storage backends
+- More artifact serializers
+- Capture hooks and callbacks
+- Experiment tags and metadata
+- A CLI for common tracking and querying workflows
+- Further improvements to querying and comparison
 
-The roadmap is driven by practical use cases and feedback rather than by adding infrastructure for its own sake.
+These are areas of exploration, not fixed release commitments. Development priorities will be guided by practical use cases and community feedback.
 
 If you have an idea, use case, or limitation you'd like to discuss, contributions and feedback are welcome.
 
@@ -709,17 +488,15 @@ If you have an idea, use case, or limitation you'd like to discuss, contribution
 
 Contributions to `maarg` are welcome.
 
-Before opening a pull request, please:
+Before opening a pull request:
 
-1. Read `CONTRIBUTING.md` for development and contribution guidelines.
+1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for development and contribution guidelines.
 2. Create a focused change that addresses one problem or improvement.
 3. Add or update tests for behavioral changes.
 4. Run the test suite locally.
 5. Keep public APIs and documentation consistent with the implementation.
 
-For larger changes, opening an issue or discussing the proposed approach first can help avoid unnecessary work.
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the complete contribution workflow.
+For larger changes, consider opening an issue or discussing the proposed approach first.
 
 ## License
 

@@ -2,6 +2,7 @@
 
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -40,6 +41,61 @@ def test_default_db_path_is_dot_maarg_runs_db():
     assert str(DEFAULT_DB_PATH) == str(__import__("pathlib").Path(".maarg") / "runs.db")
 
 
+def test_existing_database_is_migrated(tmp_path):
+    db_path = tmp_path / "legacy.db"
+
+    # Simulate a database created by an older maarg version.
+    conn = sqlite3.connect(db_path)
+    conn.execute("""
+        CREATE TABLE runs (
+            run_id TEXT PRIMARY KEY,
+            function TEXT NOT NULL,
+            experiment TEXT NOT NULL,
+            timestamp TEXT NOT NULL,
+            duration_sec REAL NOT NULL,
+            inputs TEXT NOT NULL,
+            metrics TEXT NOT NULL,
+            artifacts TEXT NOT NULL,
+            other TEXT NOT NULL
+        )
+    """)
+    conn.execute(
+        """
+        INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "legacy-run-123",
+            "old_function",
+            "old_experiment",
+            "2026-12-01T10:00:00+00:00",
+            0.5,
+            "{}",
+            "{}",
+            "[]",
+            "{}",
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+    # Initializing storage should add the missing column.
+    storage = SQLiteStorage(db_path)
+
+    conn = sqlite3.connect(db_path)
+    columns = {
+        row[1]
+        for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+    }
+    conn.close()
+
+    assert "parent_run_id" in columns
+    legacy_run = storage.get_by_id("legacy-run-123")
+
+    assert legacy_run is not None
+    assert legacy_run.function == "old_function"
+    assert legacy_run.parent_run_id is None
+
+
 def test_expected_indexes_are_created(tmp_path):
     db_path = tmp_path / "runs.db"
     SQLiteStorage(db_path=db_path)
@@ -60,6 +116,43 @@ def test_expected_indexes_are_created(tmp_path):
     assert "idx_runs_timestamp" in index_names
 
 
+def test_wal_mode_is_enabled(tmp_path):
+    db_path = tmp_path / "runs.db"
+    SQLiteStorage(db_path=db_path)
+
+    conn = sqlite3.connect(db_path)
+    try:
+        result = conn.execute("PRAGMA journal_mode").fetchone()
+    finally:
+        conn.close()
+
+    assert result[0].lower() == "wal"
+
+
+def test_relative_db_path_is_resolved_at_initialization(
+    tmp_path, monkeypatch
+):
+    initial_dir = tmp_path / "initial"
+    other_dir = tmp_path / "other"
+
+    initial_dir.mkdir()
+    other_dir.mkdir()
+
+    monkeypatch.chdir(initial_dir)
+
+    storage = SQLiteStorage(db_path="relative/runs.db")
+
+    expected_path = (initial_dir / "relative" / "runs.db").resolve()
+    assert storage.db_path == expected_path
+
+    monkeypatch.chdir(other_dir)
+
+    run = make_run()
+    storage.save(run)
+
+    assert storage.get_by_id(run.run_id) is not None
+
+
 # ── save + get_by_id ─────────────────────────────────────────────────
 
 def test_save_and_get_by_id_round_trips_a_run(storage):
@@ -76,6 +169,23 @@ def test_save_and_get_by_id_round_trips_a_run(storage):
     assert retrieved.metrics == run.metrics
     assert retrieved.artifacts == run.artifacts
     assert retrieved.other == run.other
+
+
+def test_parent_run_id_survives_sqlite_round_trip(storage):
+    parent_id = "parent-run-123"
+
+    run = Run(
+        function="child_function",
+        experiment="test",
+        inputs={},
+        parent_run_id=parent_id,
+    )
+
+    storage.save(run)
+    retrieved = storage.get_by_id(run.run_id)
+
+    assert retrieved is not None
+    assert retrieved.parent_run_id == parent_id
 
 
 def test_get_by_id_returns_none_for_missing_run(storage):
@@ -101,6 +211,20 @@ def test_nested_fields_survive_json_round_trip(storage):
     assert retrieved.inputs == {"layers": [128, 64], "config": {"beta1": 0.9}}
     assert retrieved.artifacts == [{"name": "chart", "path": "x.png", "type": "chart"}]
     assert retrieved.other == {"status": "converged", "flag": True}
+
+
+def test_concurrent_saves(storage):
+    runs = [make_run() for _ in range(20)]
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        list(executor.map(storage.save, runs))
+
+    saved_runs = storage.list_all()
+
+    assert len(saved_runs) == 20
+    assert {run.run_id for run in saved_runs} == {
+        run.run_id for run in runs
+    }
 
 
 # ── list_by_function / list_by_experiment / list_all ────────────────

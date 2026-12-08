@@ -251,6 +251,7 @@ def test_export_csv_writes_header(tmp_path, sample_run):
         "duration_sec",
         "run_id",
         "timestamp",
+        "parent_run_id",
     ]
 
 

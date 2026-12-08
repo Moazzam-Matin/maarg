@@ -13,6 +13,7 @@ import inspect
 import time
 import uuid
 import warnings
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable, TypeVar, overload
 
@@ -30,6 +31,10 @@ from maarg.storage._sqlite import SQLiteStorage
 F = TypeVar("F", bound=Callable[..., Any])
 
 _DEFAULT_STORAGE: StorageBackend | None = None
+_current_run_id: ContextVar[str | None] = ContextVar(
+    "maarg_current_run_id",
+    default=None,
+)
 
 
 def _get_default_storage() -> StorageBackend:
@@ -88,64 +93,91 @@ def track(
         # work on every invocation.
         resolved_experiment = experiment if experiment is not None else func.__name__
         sig = inspect.signature(func)
+        is_async = inspect.iscoroutinefunction(func)
 
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            # Storage IS resolved at call time (not here), so runtime
-            # changes to the default backend take effect on already-
-            # decorated functions, and per-test overrides stay isolated.
+        def prepare_run(
+            args: tuple[Any, ...],
+            kwargs: dict[str, Any],
+        ) -> tuple[
+            StorageBackend,
+            str,
+            str | None,
+            Path,
+            dict[str, Any],
+        ]:
             backend = storage if storage is not None else _get_default_storage()
 
-            # 1. Generate run_id early so artifact subdirectories are predictable
             run_id = str(uuid.uuid4())
+            parent_run_id = _current_run_id.get()
             run_artifacts_dir = Path(artifacts_dir) / run_id
 
-            # 2. Bind parameter values including defaults
             bound = sig.bind(*args, **kwargs)
             bound.apply_defaults()
 
-            # 3. Filter bound inputs
             filtered_inputs = filter_inputs(
                 bound.arguments,
                 max_scalar_bytes=max_scalar_bytes,
                 max_collection_length=max_collection_length,
             )
 
-            # 4. Execute wrapped function and handle exceptions
-            start_time = time.perf_counter()
+            return backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs
+
+        def record_failed_run(
+            backend: StorageBackend,
+            run_id: str,
+            parent_run_id: str | None,
+            filtered_inputs: dict[str, Any],
+            exc: Exception,
+            duration_sec: float,
+        ) -> None:
+            failed_run = Run(
+                run_id=run_id,
+                function=func.__name__,
+                experiment=resolved_experiment,
+                inputs=filtered_inputs,
+                duration_sec=duration_sec,
+                parent_run_id=parent_run_id,
+                other={
+                    "status": "failed",
+                    "error_type": type(exc).__name__,
+                    "error_message": str(exc),
+                },
+            )
+
             try:
-                result = func(*args, **kwargs)
-            except Exception as exc:
-                duration_sec = time.perf_counter() - start_time
-                failed_run = Run(
-                    run_id=run_id,
-                    function=func.__name__,
-                    experiment=resolved_experiment,
-                    inputs=filtered_inputs,
-                    duration_sec=duration_sec,
-                    other={
-                        "status": "failed",
-                        "error_type": type(exc).__name__,
-                        "error_message": str(exc),
-                    },
+                backend.save(failed_run)
+            except Exception as tracking_exc:  # noqa: BLE001
+                warnings.warn(
+                    f"Failed to save tracking data for run {run_id}: {tracking_exc}",
+                    MaargTrackingWarning,
+                    stacklevel=2,
                 )
-                try:
-                    backend.save(failed_run)
-                except Exception as tracking_exc:   # noqa: BLE001 - record failed runs, then re-raise
-                    warnings.warn(
-                        f"Failed to save tracking data for run {run_id}: {tracking_exc}",
-                        MaargTrackingWarning,
-                        stacklevel=2,
-                    )
 
-                raise
+        def record_successful_run(
+            backend: StorageBackend,
+            run_id: str,
+            parent_run_id: str | None,
+            run_artifacts_dir: Path,
+            filtered_inputs: dict[str, Any],
+            result: Any,
+            duration_sec: float,
+        ) -> None:
+            try:
+                metrics, artifacts, other = split_output(result, run_artifacts_dir)
+            except Exception as capture_exc:
+                if strict:
+                    raise MaargTrackingError(
+                        f"Failed to capture output for run {run_id}"
+                    ) from capture_exc
 
-            duration_sec = time.perf_counter() - start_time
+                warnings.warn(
+                    f"Failed to capture output for run {run_id}: {capture_exc}",
+                    MaargTrackingWarning,
+                    stacklevel=2,
+                )
 
-            # 5. Split output into metrics, artifacts, and other metadata
-            metrics, artifacts, other = split_output(result, run_artifacts_dir)
+                metrics, artifacts, other = {}, [], {}
 
-            # 6. Save successful Run
             successful_run = Run(
                 run_id=run_id,
                 function=func.__name__,
@@ -155,6 +187,7 @@ def track(
                 artifacts=artifacts,
                 other=other,
                 duration_sec=duration_sec,
+                parent_run_id=parent_run_id,
             )
 
             try:
@@ -171,7 +204,76 @@ def track(
                     stacklevel=2,
                 )
 
-            return result
+        @functools.wraps(func)
+        async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+            backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs = (
+                prepare_run(args, kwargs)
+            )
+
+            token = _current_run_id.set(run_id)
+
+            try:
+                start_time = time.perf_counter()
+                try:
+                    result = await func(*args, **kwargs)
+                except Exception as exc:
+                    duration_sec = time.perf_counter() - start_time
+                    record_failed_run(
+                        backend, run_id, parent_run_id, filtered_inputs, exc, duration_sec
+                    )
+                    raise
+
+                duration_sec = time.perf_counter() - start_time
+                record_successful_run(
+                    backend,
+                    run_id,
+                    parent_run_id,
+                    run_artifacts_dir,
+                    filtered_inputs,
+                    result,
+                    duration_sec,
+                )
+
+                return result
+            finally:
+                _current_run_id.reset(token)
+
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs = (
+                prepare_run(args, kwargs)
+            )
+            token = _current_run_id.set(run_id)
+
+            try:
+                start_time = time.perf_counter()
+                try:
+                    result = func(*args, **kwargs)
+                except Exception as exc:
+                    duration_sec = time.perf_counter() - start_time
+                    record_failed_run(
+                        backend, run_id, parent_run_id, filtered_inputs, exc, duration_sec
+                    )
+                    raise
+
+                duration_sec = time.perf_counter() - start_time
+
+                record_successful_run(
+                    backend,
+                    run_id,
+                    parent_run_id,
+                    run_artifacts_dir,
+                    filtered_inputs,
+                    result,
+                    duration_sec,
+                )
+
+                return result
+            finally:
+                _current_run_id.reset(token)
+
+        if is_async:
+            return async_wrapper  # type: ignore[return-value]
 
         return wrapper  # type: ignore[return-value]
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 # Defaults — overridable per-call via the @track decorator later.
-DEFAULT_MAX_SCALAR_BYTES = 1000
+DEFAULT_MAX_SCALAR_BYTES = 32 * 1024
 DEFAULT_MAX_COLLECTION_LENGTH = 20
 
 _SCALAR_TYPES = (int, float, bool, str, type(None))
@@ -26,31 +26,51 @@ def is_loggable(
     value: Any,
     max_scalar_bytes: int = DEFAULT_MAX_SCALAR_BYTES,
     max_collection_length: int = DEFAULT_MAX_COLLECTION_LENGTH,
+    _seen: set[int] | None = None,
 ) -> bool:
     """
     Decide whether `value` is simple enough to log automatically.
 
-    Scalars (int, float, bool, str, None) are loggable if they're under
-    `max_scalar_bytes` in size. Collections (list, tuple, dict) are
-    loggable if they have at most `max_collection_length` items AND
-    every item inside them is itself loggable (checked recursively).
-    Anything else (DataFrames, arrays, custom objects, file handles,
-    etc.) is never loggable.
+    Circular collections are not loggable.
     """
+    if isinstance(value, str):
+        try:
+            return len(value.encode("utf-8")) <= max_scalar_bytes
+        except UnicodeEncodeError:
+            return False
+
     if isinstance(value, _SCALAR_TYPES):
         return sys.getsizeof(value) <= max_scalar_bytes
 
     if isinstance(value, _COLLECTION_TYPES):
+        if _seen is None:
+            _seen = set()
+
+        value_id = id(value)
+
+        if value_id in _seen:
+            return False
+
         if len(value) > max_collection_length:
             return False
 
-        items = value.values() if isinstance(value, dict) else value
-        return all(
-            is_loggable(item, max_scalar_bytes, max_collection_length)
-            for item in items
-        )
+        _seen.add(value_id)
 
-    # DataFrames, ndarrays, custom classes, file handles, etc.
+        try:
+            items = value.values() if isinstance(value, dict) else value
+
+            return all(
+                is_loggable(
+                    item,
+                    max_scalar_bytes,
+                    max_collection_length,
+                    _seen,
+                )
+                for item in items
+            )
+        finally:
+            _seen.remove(value_id)
+
     return False
 
 
@@ -101,14 +121,26 @@ def _register_serializer(
     )
 
 
+
 def _find_serializer(value: Any) -> _Serializer | None:
     for serializer in _SERIALIZERS:
-        if serializer.can_serialize(value):
-            return serializer
+        try:
+            if serializer.can_serialize(value):
+                return serializer
+        except Exception:               # noqa: BLE001, S112
+            continue
+
     return None
 
 
 OTHER_REPR_MAX_LEN = 200
+
+def _safe_repr(value: Any) -> str:
+    """Return a truncated representation without allowing repr failures to escape."""
+    try:
+        return repr(value)[:OTHER_REPR_MAX_LEN]
+    except Exception:               # noqa: BLE001
+        return f"<unrepresentable object of type {type(value).__name__}>"
 
 
 def _save_figure(fig: Any, name: str, artifacts_dir: str | Path) -> str:
@@ -137,21 +169,43 @@ _register_serializer(
     "chart",
 )
 
-def _is_structured_output(value: Any) -> bool:
+
+def _is_structured_output(
+    value: Any,
+    _seen: set[int] | None = None,
+) -> bool:
     """Check whether a value is a JSON-compatible nested structure."""
     if isinstance(value, (bool, int, float, str, type(None))):
         return True
 
-    if isinstance(value, list):
-        return all(_is_structured_output(item) for item in value)
+    if isinstance(value, (list, dict)):
+        if _seen is None:
+            _seen = set()
 
-    if isinstance(value, dict):
-        return all(
-            isinstance(key, str) and _is_structured_output(item)
-            for key, item in value.items()
-        )
+        value_id = id(value)
+
+        if value_id in _seen:
+            return False
+
+        _seen.add(value_id)
+
+        try:
+            if isinstance(value, list):
+                return all(
+                    _is_structured_output(item, _seen)
+                    for item in value
+                )
+
+            return all(
+                isinstance(key, str)
+                and _is_structured_output(item, _seen)
+                for key, item in value.items()
+            )
+        finally:
+            _seen.remove(value_id)
 
     return False
+
 
 def split_output(
     output: Any,
@@ -180,14 +234,18 @@ def split_output(
         if isinstance(output, dict) and _is_structured_output(value):
             metrics[name] = value
         elif (serializer := _find_serializer(value)) is not None:
-            path = serializer.serialize(value, name, artifacts_dir)
-            artifacts.append(
-                {
-                    "name": name,
-                    "path": path,
-                    "type": serializer.artifact_type,
-                }
-            )
+            try:
+                path = serializer.serialize(value, name, artifacts_dir)
+            except Exception:                   # noqa: BLE001
+                other[name] = _safe_repr(value)
+            else:
+                artifacts.append(
+                    {
+                        "name": name,
+                        "path": path,
+                        "type": serializer.artifact_type,
+                    }
+                )
         elif isinstance(value, bool):
             other[name] = value
         elif isinstance(value, (int, float)):
@@ -195,6 +253,6 @@ def split_output(
         elif isinstance(value, (str, type(None))):
             other[name] = value
         else:
-            other[name] = repr(value)[:OTHER_REPR_MAX_LEN]
+            other[name] = _safe_repr(value)
 
     return metrics, artifacts, other
