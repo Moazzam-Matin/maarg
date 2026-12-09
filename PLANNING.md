@@ -5,9 +5,9 @@
 
 # maarg — Project Planning
 
-**Last Updated:** December 5, 2026  
-**Current Version:** 0.4.3  
-**Next Planned Release:** 0.5.0
+**Last Updated:** December 9, 2026  
+**Current Version:** 0.5.0  
+**Next Planned Release:** 0.5.1
 
 ---
 
@@ -30,37 +30,47 @@ The long-term goal is to help developers understand, inspect, compare, evaluate,
 
 ## 2. Current Project Status
 
--**Current release: v0.4.3**-
+|--**Current release: v0.5.0**--|
 
-maarg currently provides:
+maarg provides lightweight experiment tracking and AI application execution capture through a Python-native API.
 
-- Function-level experiment tracking through `@track`.
-- SQLite-based local storage.
+Current capabilities include:
+
+- Function-level tracking through `@track`.
+- Tracking of synchronous and asynchronous functions.
+- Automatic parent-child execution tracking for nested functions.
+- Parent-child relationships preserved through `parent_run_id`.
+- SQLite-based local storage with schema migration support.
+- SQLite Write-Ahead Logging (WAL) and connection timeouts for improved reliability.
 - Run retrieval and filtering.
 - Best-run selection and top-N utilities.
 - Run comparison.
 - Result presentation through `display()`.
 - Terminal and Jupyter-friendly representations.
 - JSON and CSV exports.
-- Custom serialization infrastructure internally.
+- Structured output capture.
+- Internal custom serialization infrastructure.
+- Failure-safe tracking and configurable capture behaviour.
 
-The package has an established test suite and GitHub Actions CI workflow.
+The package has an established test suite, GitHub Actions CI workflow, and automated release publishing.
 
 **Core tagline:** Track Experiments with Zero Boilerplate.
 
-The existing experiment-tracking functionality remains the foundation of the project. The new AI direction will build upon it rather than replace it.
+The original experiment-tracking functionality remains the foundation of the project. The execution-capture capabilities introduced in v0.5.0 extend that foundation towards AI observability and regression testing.
 
 ## 3. Release History
 
 | Version | Major focus | Status |
 | --- | --- | --- |
 | v0.3.0 | Core experiment tracking and tracking utilities | Released |
-| v0.4.0 | Improvements to tracking and usability | Released |
-| v0.4.1 | Further refinements and reliability improvements | Released |
-| v0.4.2 | Result presentation and release automation improvements | Released |
+| v0.4.0 | Structured output capture and tracking improvements | Released |
+| v0.4.1 | Reliability improvements and regression tests | Released |
+| v0.4.2 | Documentation and release automation improvements | Released |
 | v0.4.3 | Result presentation and data export | Released |
-| v0.5.0 | AI observability and regression testing | Planned |
+| v0.5.0 | AI execution capture, asynchronous tracking, and parent-child execution tracking | Released |
 | v0.6.0 | General-purpose tracking and extensibility improvements | Planned |
+
+**Next planned release:** v0.5.1 — AI Observability Improvements
 
 All previously released functionality should remain supported unless a deliberate compatibility decision is made.
 
@@ -78,9 +88,15 @@ maarg currently uses the following architectural foundations:
    - Internal serialization infrastructure is available.
    - A public custom serializer registration API remains planned.
 
-3. **Capture hooks and callbacks — Not implemented**
+3. **Execution capture and parent-child tracking — Implemented**
+   - Synchronous and asynchronous function tracking.
+   - Automatic parent-child relationships for nested executions.
+   - Parent execution identifiers stored through `parent_run_id`.
+   - SQLite schema migration for existing databases.
+
+4. **Capture hooks and callbacks — Not implemented**
    - Potential extension points for more flexible tracking.
-   - Planned as a general-purpose improvement for v0.6.0 unless a specific capability is required by v0.5.0.
+   - Planned as a general-purpose improvement for v0.6.0 unless a specific capability is required earlier.
 
 ### Future architectural direction
 
@@ -107,7 +123,7 @@ Implementation details will be decided incrementally during development rather t
 
 ## 5. v0.4.3 — Result Presentation and Data Export
 
-|**Status: Released**|
+![Released](https://img.shields.io/badge/Status-Released-brightgreen?style=flat-square)
 
 v0.4.3 improved how developers inspect and share experiment-tracking results.
 
@@ -138,118 +154,147 @@ v0.4.3 improved how developers inspect and share experiment-tracking results.
 
 These capabilities form part of the foundation for inspecting AI executions in future releases.
 
-## 6. v0.5.0 Roadmap — AI Observability and Regression Testing
+## 6. v0.5.0 — AI Execution Capture
 
-**Theme:** AI Observability and Regression Testing.
+![Released](https://img.shields.io/badge/Status-Released-brightgreen?style=flat-square)
 
-**Product positioning:** A lightweight, Python-native toolkit for developing and testing reliable AI applications.
+**Release date:** December 8, 2026
 
-**Product promise:**
+**Theme:** AI Observability Foundation.
 
-Understand what happened. Compare what changed. Catch regressions before deployment.
+**Product direction:** A lightweight, Python-native toolkit for developing and testing reliable AI applications.
 
 ### Release objective
 
-Make maarg useful during the development and testing of AI applications.
+Establish the execution-capture foundation needed to understand how AI applications behave.
 
-Developers should be able to capture AI application executions, inspect their behaviour, compare executions, evaluate results, and identify regressions.
+The release focused on extending maarg's existing function-level tracking to support asynchronous execution and nested application workflows, while preserving its lightweight and framework-independent design.
 
-The initial focus is development and testing. Production observability is a later direction.
+### Delivered capabilities
 
-### P0 — AI Application Execution Capture
+- Tracking of synchronous and asynchronous functions through `@track`.
+- Capture of execution results, exceptions, and duration.
+- Automatic parent-child execution tracking for nested synchronous and asynchronous functions.
+- Storage of parent-child relationships through `parent_run_id`.
+- SQLite schema migration to support existing databases.
+- Improved database reliability through Write-Ahead Logging (WAL) and connection timeouts.
+- Increased default scalar capture size to 32 KiB.
+- Improved capture safety, including cycle detection and safer serialization and representation failures.
+- Regression tests covering asynchronous tracking, nested executions, database reliability, and capture behaviour.
 
-Build the execution-capture foundation needed for AI applications.
+### Release outcome
 
-Key objectives:
+v0.5.0 established the foundation for capturing AI application executions and representing their nested execution relationships.
 
-- Capture AI application execution inputs and outputs.
-- Capture execution duration and errors.
-- Support relevant execution metadata.
-- Support structured values where necessary.
-- Represent parent and child executions.
-- Support standalone executions.
-- Support automatic nesting with explicit developer control.
-- Support synchronous and asynchronous functions.
-- Preserve compatibility with the existing `@track` experience.
-- Remain framework-independent.
-- Keep instrumentation lightweight.
-- Provide appropriate control over captured data, including large or sensitive values.
+The release did not complete the broader AI observability and regression-testing workflow. Further improvements to execution inspection, output handling, evaluation, and regression testing remain part of the project's future development.
 
-The execution model should make it possible to understand both an entire AI application invocation and its individual operations.
+### Original development direction
 
-### P1 — Execution Inspection and Comparison
+The broader product direction remains:
 
-Make captured AI executions useful to developers.
+| Stage | Objective |
+| --- | --- |
+| Capture | Record application executions and their relationships. |
+| Inspect | Understand individual executions and nested traces. |
+| Compare | Identify differences between executions. |
+| Evaluate | Record and compare evaluation results. |
+| Test | Detect meaningful regressions in application behaviour. |
 
-Key objectives:
+v0.5.0 delivered the initial capture foundation. Subsequent releases will build upon it incrementally.
 
-- Inspect individual executions.
-- Inspect parent and child execution relationships.
-- View relevant inputs and outputs.
-- Compare executions.
-- Identify changes in execution behaviour.
-- Present structured execution information clearly.
-- Reuse existing result presentation and comparison capabilities where appropriate.
+## 7. v0.5.1 Roadmap — AI Observability Improvements
 
-### P2 — AI Evaluation Results
+![Planned](https://img.shields.io/badge/Status-Planned-blue?style=flat-square)
 
-Introduce evaluation capabilities suitable for AI application development.
+**Theme:** Execution Inspection and Capture Improvements.
 
-Key objectives:
+### Release objective
 
-- Capture evaluation results alongside executions.
-- Support structured evaluation results.
-- Support multiple evaluation criteria.
-- Support nested evaluation structures where necessary.
-- Make numeric evaluation results queryable and comparable.
-- Compare evaluation results across executions.
-- Preserve the relationship between an execution and its evaluation results.
+Build upon the execution-capture foundation introduced in v0.5.0.
 
-The evaluation design should remain flexible enough to support different AI application use cases without becoming a full evaluation platform.
+Make AI application executions easier to inspect, understand, and debug while improving the reliability of captured inputs and outputs.
 
-### P3 — Regression Testing Foundation
+The release will focus on completing important parts of the execution-inspection experience without introducing unnecessary infrastructure or compromising maarg's lightweight design.
 
-Build the foundation for identifying regressions in AI applications.
+### P0 — Trace Inspection
+
+Make it possible to inspect an entire execution and its nested operations as a hierarchical trace.
 
 Key objectives:
 
-- Compare new executions against previous executions.
-- Compare structured outputs.
-- Compare evaluation metrics.
-- Support reference or baseline executions.
-- Define meaningful regression criteria.
-- Provide programmatic regression results.
-- Make regression checks usable in development and testing workflows.
+- Introduce `get_trace(run_id)` to retrieve an execution and its descendants.
+- Represent parent-child relationships clearly.
+- Make nested execution information easy to navigate.
+- Preserve the existing flat-list behaviour of `get_runs()`.
+- Support inspection of individual executions and complete execution trees.
 
-The objective is to help developers identify meaningful changes in AI application behaviour before deployment.
+### P1 — Improved Execution Presentation
 
-### P4 — Documentation and Developer Experience
-
-Document the new AI capabilities and make them straightforward to use.
+Improve `display()` to make AI executions and failed runs easier to understand.
 
 Key objectives:
 
-- Document the execution model.
-- Document parent-child execution behaviour.
-- Provide practical examples.
-- Document inspection and comparison workflows.
-- Document evaluation and regression testing.
-- Explain how the new functionality relates to existing `@track` functionality.
-- Keep the public API consistent and understandable.
+- Present string outputs captured as `other` values.
+- Surface execution status prominently.
+- Display error types and relevant error messages.
+- Improve the presentation of failed executions.
+- Present execution information consistently across terminal and Jupyter environments.
 
-### v0.5.0 scope
+### P2 — Oversized Input and Output Handling
+
+Improve how maarg handles inputs and outputs that exceed the current capture-size limit.
+
+Key objectives:
+
+- Avoid silently losing oversized input and output values.
+- Provide a clear indication when captured content is incomplete.
+- Explore configurable truncation behaviour.
+- Evaluate optional artifact storage for preserving complete values.
+- Keep capture overhead and storage usage under control.
+
+The handling policy should be explicit and predictable, with sensible defaults.
+
+### P3 — Streaming and Async-Generator Support
+
+Extend execution capture to accommodate streaming operations and asynchronous generators.
+
+Key objectives:
+
+- Support tracking functions that produce generator-based outputs.
+- Support asynchronous generators.
+- Define how yielded values and final outputs are captured.
+- Preserve execution duration and exception information.
+- Handle partially completed executions and failures safely.
+- Maintain compatibility with existing synchronous and asynchronous function tracking.
+
+Streaming support should remain framework-independent rather than being tied to a particular LLM provider.
+
+### P4 — Testing and Documentation
+
+Ensure the new capabilities are reliable and straightforward to use.
+
+Key objectives:
+
+- Add regression tests for trace inspection.
+- Test execution presentation for successful and failed runs.
+- Test oversized input and output handling.
+- Test streaming and asynchronous generator behaviour.
+- Document the new APIs and capture behaviour.
+- Provide practical examples for inspecting nested AI application executions.
+
+### Release scope
 
 The intended development workflow is:
 
-|**Capture → Inspect → Compare → Evaluate → Test**|
+| Stage | Objective |
+| --- | --- |
+| Capture | Improve reliability and support streaming execution. |
+| Inspect | Navigate complete execution traces. |
+| Present | Understand outputs, failures, and execution details. |
 
-v0.5.0 is exclusively about the AI direction.
+The release should preserve existing public API behaviour wherever possible and remain backward-compatible with existing tracking workflows.
 
-A previously planned general-purpose feature may be included in v0.5.0 only when it is necessary to deliver the AI capabilities described above. Its inclusion should be justified by the release objective.
-
-The roadmap is a set of objectives, not a commitment to ship every possible feature regardless of implementation complexity.
-
-## 7. v0.6.0 Roadmap — General-Purpose Tracking and Extensibility
+## 8. v0.6.0 Roadmap — General-Purpose Tracking and Extensibility
 
 **Theme:** General-purpose improvements previously planned before the AI direction pivot.
 
@@ -359,11 +404,15 @@ v0.6.0 is intended to recover and develop the general-purpose improvements from 
 
 The exact implementation order will be determined after v0.5.0, based on what we learn while developing the AI capabilities and the practical value of each feature.
 
-## 8. Non-goals
+## 9. Non-goals
 
-The following are outside the intended scope of v0.5.0.
+The following boundaries guide maarg's development and help prevent unnecessary expansion of the project's scope.
 
 ### Production infrastructure
+
+The immediate development direction focuses on local AI application development, inspection, and testing.
+
+The following are not current objectives:
 
 - Hosted observability platform.
 - Distributed server infrastructure.
@@ -371,21 +420,32 @@ The following are outside the intended scope of v0.5.0.
 - Authentication and governance systems.
 - Model registry.
 
-Production AI observability remains a future direction rather than an initial v0.5.0 objective.
+Production AI observability remains a possible future direction rather than an immediate development objective.
 
 ### Full AI platform
 
-- Replacing dedicated AI evaluation platforms.
-- Building a complete AI evaluation ecosystem.
-- Supporting every AI framework through built-in integrations.
-- Building a full orchestration platform.
+maarg aims to provide lightweight execution tracking, inspection, and regression-testing capabilities. It is not intended to become a complete AI development platform.
+
+The project does not aim to:
+
+- Replace dedicated AI evaluation platforms.
+- Build a complete AI evaluation ecosystem.
+- Provide built-in integrations for every AI framework.
+- Become a full AI orchestration platform.
+
+maarg should complement existing AI development tools rather than reproduce their entire functionality.
 
 ### Unnecessary complexity
+
+The project should preserve its lightweight, Python-native, and local-first philosophy.
+
+The following should be avoided unless there is a demonstrated need:
 
 - Heavyweight background tracking.
 - Mandatory external infrastructure.
 - Complex plugin architecture without demonstrated demand.
 - Making the core package dependent on a dashboard or UI framework.
+- Unnecessary dependencies or instrumentation requirements.
 
 ### Existing ecosystem replacement
 
@@ -399,17 +459,17 @@ maarg is not intended to replace:
 
 maarg should complement existing Python tools rather than attempt to reproduce their entire functionality.
 
-These non-goals can be reconsidered as the project matures, but they should not distract from the current release objectives.
+These boundaries may be reconsidered as the project matures, but expansion should be driven by demonstrated user needs and aligned with maarg's core philosophy.
 
-## 9. Project Decisions
+## 10. Project Decisions
 
 The following decisions guide the project's direction and development.
 
 | Decision | Rationale |
 | --- | --- |
 | Pivot maarg towards AI Observability and Regression Testing | Establish a clear product direction and solve a meaningful AI development problem. |
-| Make v0.5.0 exclusively AI-focused | Avoid mixing the new product direction with unrelated general-purpose enhancements. |
-| Move the pre-pivot general-purpose roadmap to v0.6.0 | Preserve earlier plans without distracting from v0.5.0. |
+| Keep v0.5.0 focused on AI execution capture | Establish the execution-capture foundation without mixing in unrelated general-purpose enhancements. |
+| Preserve the pre-pivot general-purpose roadmap in v0.6.0 | Retain earlier plans while allowing v0.5.1 to continue the AI development direction. |
 | Build for AI development and testing before production observability | Establish a useful core workflow before expanding into production monitoring. |
 | Preserve existing tracking functionality | Build on the work delivered in v0.1–v0.4.3 rather than replacing it. |
 | Support standalone and parent-child executions | Allow both simple function tracking and larger AI application execution capture. |
@@ -417,17 +477,22 @@ The following decisions guide the project's direction and development.
 | Support synchronous and asynchronous execution | Accommodate common Python application patterns. |
 | Keep maarg framework-independent | Avoid locking the core package to a particular AI framework. |
 | Keep the core lightweight and local-first | Preserve the original product philosophy. |
+| Make v0.5.1 the next planned release | Continue improving the AI execution-capture and inspection experience introduced in v0.5.0. |
+| Prioritize trace inspection and execution presentation | Make captured executions and their failures easier to understand and debug. |
+| Prevent silent loss of oversized inputs and outputs | Ensure developers understand when captured data is truncated or stored separately. |
+| Treat streaming and async-generator support as a separate design concern | Handle execution lifecycle, partial outputs, and errors without compromising existing tracking behaviour. |
+| Preserve the existing `get_runs()` behaviour | Introduce trace-tree inspection additively rather than changing the existing flat run-retrieval contract. |
 | Defer CLI development | Revisit when there is demonstrated demand. |
 | Give step-wise logging a dedicated design | Avoid introducing an API without understanding its use cases and storage implications. |
 | Make free-form tags a first-class field | Provide a clear and queryable way to organize runs. Planned for v0.6.0. |
-| Defer the public custom serializer API | Preserve the existing internal infrastructure while prioritizing the AI release. Planned for v0.6.0 unless needed by v0.5.0. |
+| Defer the public custom serializer API | Preserve the existing internal infrastructure while prioritizing the AI development direction. Planned for v0.6.0 unless needed earlier. |
 | Keep the dashboard optional | Preserve independence between the core package and UI functionality. |
 | Continue Dashboard work on `feature/ui-foundation` | Keep the existing integration work available for future development. |
-| Defer XML export | Keep v0.5.0 focused on AI. Planned for v0.6.0. |
+| Defer XML export | Keep the AI development roadmap focused. Planned for v0.6.0. |
 
 These decisions may be refined as implementation reveals practical requirements. Changes should be recorded here rather than treating early assumptions as permanent technical constraints.
 
-## 10. Release Checklist
+## 11. Release Checklist
 
 ### Pre-release
 
@@ -479,7 +544,7 @@ These decisions may be refined as implementation reveals practical requirements.
 - [ ] Perform a post-release health check.
 - [ ] Record any issues for the next development cycle.
 
-## 11. Project Identity
+## 12. Project Identity
 
 **Name:** maarg
 
@@ -507,7 +572,7 @@ These decisions may be refined as implementation reveals practical requirements.
 
 ---
 
-- **Last Updated:** December 5, 2026
-- **Current release:** v0.4.3
-- **Next planned release:** v0.5.0 — AI Observability and Regression Testing
+- **Last Updated:** December 9, 2026
+- **Current release:** v0.5.0
+- **Next planned release:** v0.5.1 — AI Observability Improvements
 - **Following planned release:** v0.6.0 — General-Purpose Tracking and Extensibility Improvements
