@@ -264,7 +264,7 @@ Contributions should generally follow these principles:
 
 ## License
 
-By contributing to `maarg`, you agree that your contributions will be licensed under the project's [Apache License 2.0](LICENSE).
+By contributing to `maarg`, you agree that your contributions will be licensed under the project's [Apache License 2.0][LICENSE](https://github.com/Moazzam-Matin/maarg/blob/main/LICENSE).
 
 ---
 

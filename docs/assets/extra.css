@@ -1,4 +1,14 @@
 
+/* Homepage logo - light theme */
+body[data-md-color-scheme="default"] .maarg-home-logo-dark {
+    display: none;
+}
+
+/* Homepage logo - dark theme */
+body[data-md-color-scheme="slate"] .maarg-home-logo-light {
+    display: none;
+}
+
 /* Light mode */
 body[data-md-color-scheme="default"] .md-header__button.md-logo img {
     content: url("https://raw.githubusercontent.com/Moazzam-Matin/maarg/main/docs/assets/maarg_logo.svg");

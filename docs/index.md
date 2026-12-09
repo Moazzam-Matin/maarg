@@ -1,5 +1,16 @@
 
-# maarg
+<p align="center">
+  <img class="maarg-home-logo-light"
+       src="assets/maarg_logo.svg"
+       alt="maarg logo"
+       width="220">
+  <img class="maarg-home-logo-dark"
+       src="assets/maarg_logo_dark.svg"
+       alt="maarg logo"
+       width="220">
+</p>
+
+# MAARG
 
 ## See what your Python application actually does
 

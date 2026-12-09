@@ -45,12 +45,14 @@ markdown_extensions:
       anchor_linenums: true
   - pymdownx.inlinehilite
   - pymdownx.superfences
+  - pymdownx.snippets
 
 extra_css:
   - assets/extra.css
 
 nav:
   - Home: index.md
+  - Changelog: changelog.md
 
   - Getting Started:
       - Installation: getting-started/installation.md
@@ -80,3 +82,7 @@ nav:
       - ML Experiment: examples/ml-experiment.md
       - RAG Pipeline: examples/rag-pipeline.md
       - Async Application: examples/async-application.md
+  
+  - Development:
+      - Contributing: development/contributing.md
+      - Project Structure: development/project-structure.md
