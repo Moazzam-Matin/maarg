@@ -57,7 +57,7 @@ Displays maarg results in a readable format.
 
 ```python
 display(
-    result: Run | Sequence[Run] | dict[str, Any] | None
+    result: Run | Trace | Sequence[Run] | dict[str, Any] | None
 ) -> None
 ```
 
@@ -65,7 +65,7 @@ display(
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `result` | `Run`, `Sequence[Run]`, `dict`, or `None` | Result to display |
+| `result` | `Run`, `Trace`, `Sequence[Run]`, `dict`, or `None` | Result to display |
 
 ### Supported inputs
 
@@ -79,6 +79,19 @@ display(runs[0])
 ```
 
 Displays run metadata, inputs, metrics, artifacts, and other outputs.
+
+**A `Trace`**
+
+```python
+from maarg import display, get_trace
+
+trace = get_trace(run_id="your-run-id")
+
+if trace is not None:
+    display(trace)
+```
+
+Displays the execution hierarchy as a nested tree, including each run's function, status, and duration. Failed runs also show their recorded error information.
 
 **A sequence of runs** ---
 
@@ -107,8 +120,17 @@ Displays a message indicating that there are no runs to display.
 
 ### Output environments
 
-- **Jupyter notebooks:** Uses HTML formatting for run details, run lists, and comparisons.
+- **Jupyter notebooks:** Uses HTML formatting for run details, run lists, comparisons, and execution traces.
 - **Terminal:** Prints a text representation of the supplied result.
+
+### String previews
+
+Long strings are shortened to keep displayed output readable.
+
+- Whitespace is collapsed into single spaces.
+- Strings longer than 150 characters are truncated and followed by `...`.
+- This applies to strings in inputs, metrics, artifacts, other outputs, and failure messages.
+- The original recorded data is not modified. Full values remain available in the underlying `Run` objects and stored records.
 
 ### Errors
 

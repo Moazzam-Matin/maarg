@@ -10,7 +10,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from maarg._models import Run
+from maarg._models import Run, Trace
 
 
 def _format_value(value: Any) -> str:
@@ -19,6 +19,36 @@ def _format_value(value: Any) -> str:
         return json.dumps(value, indent=2, ensure_ascii=False, default=str)
     except (TypeError, ValueError, RecursionError):
         return repr(value)
+
+
+def _preview_string(value: str, limit: int = 150) -> str:
+    """Return a compact, truncated preview of a string."""
+    compact = " ".join(value.split())
+
+    if len(compact) <= limit:
+        return compact
+
+    return compact[:limit].rstrip() + "..."
+
+
+def _prepare_display_value(value: Any) -> Any:
+    """Create a display-safe copy with previews for string values."""
+    if isinstance(value, str):
+        return _preview_string(value)
+
+    if isinstance(value, dict):
+        return {
+            key: _prepare_display_value(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [_prepare_display_value(item) for item in value]
+
+    if isinstance(value, tuple):
+        return tuple(_prepare_display_value(item) for item in value)
+
+    return value
 
 
 def _is_notebook() -> bool:
@@ -32,6 +62,59 @@ def _is_notebook() -> bool:
         return False
 
 
+def _render_run_html(run: Run) -> str:
+    """Render a single run as an HTML view with concise previews."""
+
+    metadata = {
+        "Function": run.function,
+        "Experiment": run.experiment,
+        "Run ID": run.run_id,
+        "Timestamp": run.timestamp,
+        "Status": (
+            "failed" if run.other.get("status") == "failed" else "success"
+        ),
+        "Duration": f"{run.duration_sec:.4f} seconds",
+    }
+
+    metadata_rows = "".join(
+        "<tr>"
+        f'<th style="text-align: left; padding: 6px 12px 6px 0;">'
+        f"{html.escape(key)}</th>"
+        f'<td style="padding: 6px 0;">{html.escape(str(value))}</td>'
+        "</tr>"
+        for key, value in metadata.items()
+    )
+
+    sections = []
+
+    for title, value in (
+        ("Inputs", run.inputs),
+        ("Metrics", run.metrics),
+        ("Artifacts", run.artifacts),
+        ("Other Outputs", run.other),
+    ):
+        formatted = _format_value(_prepare_display_value(value))
+
+        sections.append(
+            '<div style="margin-top: 16px;">'
+            f'<h4 style="margin-bottom: 6px;">{html.escape(title)}</h4>'
+            '<pre style="background: #f5f5f5; padding: 12px; '
+            'border-radius: 6px; overflow-x: auto;">'
+            f"{html.escape(formatted)}"
+            "</pre></div>"
+        )
+
+    return (
+        '<div style="font-family: sans-serif; max-width: 900px;">'
+        '<h3 style="margin-bottom: 10px;">Run Details</h3>'
+        '<table style="border-collapse: collapse;">'
+        f"{metadata_rows}"
+        "</table>"
+        f"{''.join(sections)}"
+        "</div>"
+    )
+
+
 def _render_runs_html(runs: Sequence[Run]) -> str:
     """Render multiple runs as an HTML table."""
     rows = []
@@ -40,7 +123,9 @@ def _render_runs_html(runs: Sequence[Run]) -> str:
         return "<p>No runs to display.</p>"
 
     for index, run in enumerate(runs, start=1):
-        metrics = html.escape(_format_value(run.metrics))
+        metrics = html.escape(
+            _format_value(_prepare_display_value(run.metrics))
+        )
         run_id = html.escape(run.run_id[:12])
         status = "failed" if run.other.get("status") == "failed" else "success"
         rows.append(
@@ -162,16 +247,121 @@ def _render_comparison_html(result: dict[str, Any]) -> str:
     )
 
 
-def _format_terminal(result: Run | Sequence[Run] | dict[str, Any]) -> str:
+def _render_trace_html(trace: Trace) -> str:
+    """Render a trace hierarchy as nested HTML."""
+
+    def render_node(node: Trace) -> str:
+        run = node.run
+        status = (
+            "failed" if run.other.get("status") == "failed" else "success"
+        )
+
+        failure_html = ""
+
+        if status == "failed":
+            error_type = run.other.get("error_type")
+            error_message = run.other.get("error_message")
+
+            if error_type:
+                failure_html += (
+                    '<div style="margin-left: 16px; color: #b91c1c;">'
+                    f"Error type: {html.escape(str(error_type))}"
+                    "</div>"
+                )
+
+            if error_message:
+                failure_html += (
+                    '<div style="margin-left: 16px; color: #b91c1c;">'
+                    f"Error: {html.escape(_preview_string(str(error_message)))}"
+                    "</div>"
+                )
+
+        children_html = ""
+        if node.children:
+            children_html = (
+                "<ul>"
+                + "".join(render_node(child) for child in node.children)
+                + "</ul>"
+            )
+
+        return (
+            "<li>"
+            f"<strong>{html.escape(run.function)}</strong> "
+            f"<span>[{status}] ({run.duration_sec:.4f}s)</span>"
+            f"{failure_html}"
+            f"{children_html}"
+            "</li>"
+        )
+
+    return (
+        '<div style="font-family: sans-serif;">'
+        "<h3>Trace</h3>"
+        "<ul>"
+        f"{render_node(trace)}"
+        "</ul>"
+        "</div>"
+    )
+
+
+def _format_trace_terminal(trace: Trace) -> str:
+    """Format a trace hierarchy as an indented terminal tree."""
+
+    lines = ["Trace"]
+
+    def add_run(node: Trace, depth: int) -> None:
+        run = node.run
+        indent = "  " * depth
+        status = (
+            "failed" if run.other.get("status") == "failed" else "success"
+        )
+
+        lines.append(
+            f"{indent}- {run.function} "
+            f"[{status}] ({run.duration_sec:.4f}s)"
+        )
+
+        if status == "failed":
+            error_type = run.other.get("error_type")
+            error_message = run.other.get("error_message")
+
+            if error_type:
+                lines.append(f"{indent}  Error type: {error_type}")
+
+            if error_message:
+                lines.append(
+                    f"{indent}  Error: {_preview_string(str(error_message))}"
+                )
+
+        for child in node.children:
+            add_run(child, depth + 1)
+
+    add_run(trace, 0)
+
+    return "\n".join(lines)
+
+
+def _format_terminal(
+    result: Run | Trace | Sequence[Run] | dict[str, Any],
+) -> str:
     """Create a readable terminal representation."""
+
+    if isinstance(result, Trace):
+        return _format_trace_terminal(result)
+
     if isinstance(result, Run):
+        inputs = _prepare_display_value(result.inputs)
+        metrics = _prepare_display_value(result.metrics)
+        artifacts = _prepare_display_value(result.artifacts)
+        other = _prepare_display_value(result.other)
+
         return (
             f"{result!r}\n\n"
-            f"Inputs:\n{_format_value(result.inputs)}\n\n"
-            f"Metrics:\n{_format_value(result.metrics)}\n\n"
-            f"Artifacts:\n{_format_value(result.artifacts)}\n\n"
-            f"Other outputs:\n{_format_value(result.other)}"
+            f"Inputs:\n{_format_value(inputs)}\n\n"
+            f"Metrics:\n{_format_value(metrics)}\n\n"
+            f"Artifacts:\n{_format_value(artifacts)}\n\n"
+            f"Other outputs:\n{_format_value(other)}"
         )
+
 
     if isinstance(result, dict):
         if not result["run_ids"]:
@@ -189,26 +379,30 @@ def _format_terminal(result: Run | Sequence[Run] | dict[str, Any]) -> str:
             lines.append(
                 f"\nRank {index}\n"
                 f"{run!r}\n"
-                f"Metrics: {_format_value(run.metrics)}"
+                f"Metrics: {_format_value(_prepare_display_value(run.metrics))}"
             )
 
         return "\n".join(lines)
 
     raise TypeError(
-        "display() supports a Run, a sequence of Run objects, "
+        "display() supports a Run, a Trace, a sequence of Run objects, "
         "or a comparison dictionary."
     )
 
 
-def display(result: Run | Sequence[Run] | dict[str, Any] | None) -> None:
+def display(
+    result: Run | Trace | Sequence[Run] | dict[str, Any] | None,
+) -> None:
     """Display a maarg result in Jupyter or the terminal."""
 
     if result is None:
         print("No runs to display.")
         return
     
-    if isinstance(result, Run):
-        html_output = result._repr_html_()
+    if isinstance(result, Trace):
+        html_output = _render_trace_html(result)
+    elif isinstance(result, Run):
+        html_output = _render_run_html(result)
     elif isinstance(result, dict):
         _validate_comparison(result)
         html_output = _render_comparison_html(result)
@@ -218,7 +412,7 @@ def display(result: Run | Sequence[Run] | dict[str, Any] | None) -> None:
         html_output = _render_runs_html(result)
     else:
         raise TypeError(
-            "display() supports a Run, a sequence of Run objects, "
+            "display() supports a Run, a Trace, a sequence of Run objects, "
             "or a comparison dictionary."
         )
 

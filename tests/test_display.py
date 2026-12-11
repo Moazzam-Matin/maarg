@@ -5,7 +5,7 @@ from types import ModuleType
 import pytest
 
 import maarg._display as display_module
-from maarg import Run, display
+from maarg import Run, Trace, display
 
 
 def make_run(
@@ -60,6 +60,26 @@ def test_display_multiple_runs_in_terminal(capsys, monkeypatch):
     assert "0.95" in output
 
 
+def test_display_previews_long_metrics_in_multiple_runs_terminal(
+    capsys, monkeypatch
+):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    long_text = "A" * 200
+    runs = [
+        make_run(metrics={"response": long_text}),
+        make_run(metrics={"accuracy": 0.95}),
+    ]
+
+    display(runs)
+
+    output = capsys.readouterr().out
+
+    assert ("A" * 150) + "..." in output
+    assert ("A" * 151) not in output
+    assert runs[0].metrics["response"] == long_text
+
+
 def test_display_empty_runs_in_terminal(capsys, monkeypatch):
     monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
 
@@ -87,6 +107,71 @@ def test_display_comparison_in_terminal(capsys, monkeypatch):
     assert "accuracy" in output
     assert "success" in output
     assert "failed" in output
+
+
+def test_display_trace_in_terminal(capsys, monkeypatch):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    root = make_run(function="pipeline")
+    child = make_run(function="load_data")
+    grandchild = make_run(function="preprocess_data")
+
+    trace = Trace(
+        run=root,
+        children=(
+            Trace(
+                run=child,
+                children=(Trace(run=grandchild),),
+            ),
+        ),
+    )
+
+    display(trace)
+
+    output = capsys.readouterr().out
+    lines = output.splitlines()
+
+    assert "Trace" in output
+    assert any("pipeline" in line for line in lines)
+    assert any("load_data" in line for line in lines)
+    assert any("preprocess_data" in line for line in lines)
+
+    root_line = next(i for i, line in enumerate(lines) if "pipeline" in line)
+    child_line = next(i for i, line in enumerate(lines) if "load_data" in line)
+    grandchild_line = next(
+        i for i, line in enumerate(lines) if "preprocess_data" in line
+    )
+
+    assert root_line < child_line < grandchild_line
+    assert len(lines[child_line]) - len(lines[child_line].lstrip()) > (
+        len(lines[root_line]) - len(lines[root_line].lstrip())
+    )
+    assert len(lines[grandchild_line]) - len(lines[grandchild_line].lstrip()) > (
+        len(lines[child_line]) - len(lines[child_line].lstrip())
+    )
+
+
+def test_display_trace_shows_failure_details_in_terminal(
+    capsys, monkeypatch
+):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    failed_run = make_run(
+        function="load_data",
+        other={
+            "status": "failed",
+            "error_type": "ValueError",
+            "error_message": "Invalid dataset path",
+        },
+    )
+
+    display(Trace(run=failed_run))
+
+    output = capsys.readouterr().out
+
+    assert "failed" in output
+    assert "ValueError" in output
+    assert "Invalid dataset path" in output
 
 
 # HTML rendering tests
@@ -140,6 +225,44 @@ def test_display_multiple_runs_in_jupyter(monkeypatch):
     assert "failed" in output
 
 
+def test_display_previews_long_metrics_in_multiple_runs_jupyter(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    long_text = "A" * 200
+    runs = [
+        make_run(metrics={"response": long_text}),
+        make_run(metrics={"accuracy": 0.95}),
+    ]
+
+    display(runs)
+
+    output = captured[0].data
+
+    assert ("A" * 150) + "..." in output
+    assert ("A" * 151) not in output
+    assert runs[0].metrics["response"] == long_text
+
+
 def test_display_comparison_in_jupyter(monkeypatch):
     captured = []
 
@@ -185,6 +308,46 @@ def test_display_comparison_in_jupyter(monkeypatch):
     assert "failed" in output
 
 
+def test_display_escapes_trace_failure_details(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    failed_run = make_run(
+        function="load_data",
+        other={
+            "status": "failed",
+            "error_type": "ValueError",
+            "error_message": "<script>alert('x')</script>",
+        },
+    )
+
+    display(Trace(run=failed_run))
+
+    output = captured[0].data
+
+    assert "<script>" not in output
+    assert "&lt;script&gt;" in output
+
+
 def test_display_escapes_comparison_html(monkeypatch):
     captured = []
 
@@ -218,6 +381,167 @@ def test_display_escapes_comparison_html(monkeypatch):
     }
 
     display(comparison)
+
+    output = captured[0].data
+
+    assert "<script>" not in output
+    assert "&lt;script&gt;" in output
+
+
+def test_display_previews_long_strings_in_jupyter(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    long_text = "A" * 200
+    run = make_run(
+        other={"prompt": long_text},
+    )
+
+    display(run)
+
+    output = captured[0].data
+
+    assert ("A" * 150) + "..." in output
+    assert ("A" * 151) not in output
+    assert run.other["prompt"] == long_text
+
+
+def test_display_trace_in_jupyter(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    root = make_run(function="pipeline")
+    child = make_run(function="load_data")
+    grandchild = make_run(function="preprocess_data")
+
+    trace = Trace(
+        run=root,
+        children=(
+            Trace(
+                run=child,
+                children=(Trace(run=grandchild),),
+            ),
+        ),
+    )
+
+    display(trace)
+
+    assert len(captured) == 1
+
+    output = captured[0].data
+
+    assert "pipeline" in output
+    assert "load_data" in output
+    assert "preprocess_data" in output
+    assert output.count("<ul>") >= 2
+
+
+def test_display_trace_shows_failure_details_in_jupyter(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    failed_run = make_run(
+        function="load_data",
+        other={
+            "status": "failed",
+            "error_type": "ValueError",
+            "error_message": "Invalid dataset path",
+        },
+    )
+
+    display(Trace(run=failed_run))
+
+    output = captured[0].data
+
+    assert "failed" in output
+    assert "ValueError" in output
+    assert "Invalid dataset path" in output
+
+
+def test_display_escapes_trace_html(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    run = make_run(function="<script>alert('x')</script>")
+    trace = Trace(run=run)
+
+    display(trace)
 
     output = captured[0].data
 
@@ -332,6 +656,61 @@ def test_display_empty_comparison_in_jupyter(monkeypatch):
 
     assert len(captured) == 1
     assert captured[0].data == "<p>No runs to compare.</p>"
+
+
+
+# String preview tests
+
+
+def test_preview_string_preserves_short_text():
+    assert display_module._preview_string("Short text") == "Short text"
+
+
+def test_preview_string_collapses_whitespace():
+    text = "Line one\nLine two\twith   spaces"
+
+    assert display_module._preview_string(text) == (
+        "Line one Line two with spaces"
+    )
+
+
+def test_preview_string_truncates_long_text():
+    text = "A" * 200
+
+    preview = display_module._preview_string(text)
+
+    assert preview == ("A" * 150) + "..."
+    assert len(preview) == 153
+
+
+def test_preview_string_respects_custom_limit():
+    preview = display_module._preview_string("A" * 50, limit=10)
+
+    assert preview == ("A" * 10) + "..."
+
+
+
+def test_display_previews_long_strings_in_terminal(capsys, monkeypatch):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    long_text = "A" * 200
+    run = make_run(
+        other={
+            "prompt": long_text,
+            "metadata": {"response": long_text},
+        },
+    )
+
+    display(run)
+
+    output = capsys.readouterr().out
+
+    assert ("A" * 150) + "..." in output
+    assert ("A" * 151) not in output
+    assert run.other["prompt"] == long_text
+    assert run.other["metadata"]["response"] == long_text
+
+
 
 
 

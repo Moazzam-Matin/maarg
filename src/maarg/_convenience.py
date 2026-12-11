@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from maarg._models import Run
+from maarg._models import Run, Trace
 from maarg._query import best_run as _pure_best_run
 from maarg._query import filter_runs as _pure_filter_runs
 from maarg._query import top_n as _pure_top_n
@@ -44,6 +44,49 @@ def get_runs(
         return backend.list_by_experiment(experiment)
 
     return backend.list_all()
+
+
+def get_trace(
+    run_id: str,
+    *,
+    storage: StorageBackend | None = None,
+) -> Trace | None:
+    """
+    Fetch a run and its complete descendant hierarchy.
+
+    If the run does not exist, return None.
+    If a child run ID is supplied, return that child's subtree.
+    """
+    backend = storage if storage is not None else _get_default_storage()
+
+    root = backend.get_by_id(run_id)
+    if root is None:
+        return None
+
+    runs = backend.list_all()
+
+    children_by_parent: dict[str, list[Run]] = {}
+    for run in runs:
+        if run.parent_run_id is not None:
+            children_by_parent.setdefault(run.parent_run_id, []).append(run)
+
+    for children in children_by_parent.values():
+        children.sort(key=lambda child: (child.timestamp, child.run_id))
+
+    def build_trace(run: Run, path: frozenset[str]) -> Trace:
+        children = []
+
+        for child in children_by_parent.get(run.run_id, []):
+            if child.run_id in path:
+                continue
+
+            children.append(
+                build_trace(child, path | {child.run_id})
+            )
+
+        return Trace(run=run, children=tuple(children))
+
+    return build_trace(root, frozenset({root.run_id}))
 
 
 def top_n(

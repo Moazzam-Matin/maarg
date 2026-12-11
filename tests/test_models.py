@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from maarg._models import Run
+from maarg._models import Run, Trace
 
 
 def make_run(**overrides):
@@ -122,3 +122,23 @@ def test_run_html_repr_escapes_html_content():
 
     assert "<script>" not in result
     assert "&lt;script&gt;" in result
+
+
+def test_trace_defaults_to_empty_children():
+    run = Run(
+        function="example",
+        experiment=None,
+        inputs={},
+        metrics={},
+        artifacts={},
+        other={},
+        duration_sec=1.0,
+        run_id="run-1",
+        timestamp="2026-01-01T00:00:00",
+        parent_run_id=None,
+    )
+
+    trace = Trace(run=run)
+
+    assert trace.run is run
+    assert trace.children == ()

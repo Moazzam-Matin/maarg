@@ -111,3 +111,11 @@ class Run:
     def to_dict(self) -> dict[str, Any]:
         """Serialize this run to a plain dict (e.g. for JSON/SQLite storage)."""
         return asdict(self)
+    
+
+@dataclass(frozen=True)
+class Trace:
+    """A run and its nested child runs."""
+
+    run: Run
+    children: tuple[Trace, ...] = ()
