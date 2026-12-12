@@ -32,6 +32,7 @@ class Run:
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
     parent_run_id: str | None = None
+    capture_info: dict[str, Any] = field(default_factory=dict)
 
 
     def __repr__(self) -> str:

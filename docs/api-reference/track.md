@@ -85,9 +85,16 @@ This setting does not replace exceptions raised by the decorated application fun
 
 ## Notes
 
-- Inputs exceeding the configured capture limits may be omitted from captured data; maarg does not automatically truncate oversized strings.
+- Inputs and outputs exceeding the configured capture limits may be omitted from captured data.
+- maarg does not automatically truncate oversized values. Omission avoids storing partial values that could be misleading during debugging.
+- Omission reasons are recorded in the run's `capture_info` dictionary, under `omitted_inputs` or `omitted_outputs`, as applicable.
+- Input values that cannot be captured safely may also be omitted with a recorded reason.
 - Nested execution relationships are recorded automatically.
 - Streaming generators are not currently supported as tracked execution streams.
+
+You can inspect omission information through `run.capture_info` or by calling `display(run)`.
+
+For details about the recorded fields and omission metadata, see the [Run API Reference](run.md).
 
 ## Related guides
 

@@ -89,11 +89,13 @@ def test_existing_database_is_migrated(tmp_path):
     conn.close()
 
     assert "parent_run_id" in columns
+    assert "capture_info" in columns
     legacy_run = storage.get_by_id("legacy-run-123")
 
     assert legacy_run is not None
     assert legacy_run.function == "old_function"
     assert legacy_run.parent_run_id is None
+    assert legacy_run.capture_info == {}
 
 
 def test_expected_indexes_are_created(tmp_path):
@@ -156,7 +158,13 @@ def test_relative_db_path_is_resolved_at_initialization(
 # ── save + get_by_id ─────────────────────────────────────────────────
 
 def test_save_and_get_by_id_round_trips_a_run(storage):
-    run = make_run()
+    run = make_run(
+        capture_info={
+            "omitted_inputs": {
+                "prompt": "exceeds_max_scalar_bytes"
+            }
+        }
+    )
     storage.save(run)
 
     retrieved = storage.get_by_id(run.run_id)
@@ -169,6 +177,7 @@ def test_save_and_get_by_id_round_trips_a_run(storage):
     assert retrieved.metrics == run.metrics
     assert retrieved.artifacts == run.artifacts
     assert retrieved.other == run.other
+    assert retrieved.capture_info == run.capture_info
 
 
 def test_parent_run_id_survives_sqlite_round_trip(storage):

@@ -80,6 +80,8 @@ display(runs[0])
 
 Displays run metadata, inputs, metrics, artifacts, and other outputs.
 
+If the run contains omission information, a separate **Capture Information** section displays the affected inputs or outputs and their omission reasons.
+
 **A `Trace`**
 
 ```python
@@ -93,7 +95,7 @@ if trace is not None:
 
 Displays the execution hierarchy as a nested tree, including each run's function, status, and duration. Failed runs also show their recorded error information.
 
-**A sequence of runs** ---
+**A sequence of runs**-
 
 ```python
 display(runs)
@@ -101,7 +103,7 @@ display(runs)
 
 Displays a summary of the runs, including their function, experiment, run ID, status, duration, and metrics.
 
-**A comparison dictionary** ---
+**A comparison dictionary**-
 
 ```python
 comparison = compare(runs)
@@ -122,6 +124,24 @@ Displays a message indicating that there are no runs to display.
 
 - **Jupyter notebooks:** Uses HTML formatting for run details, run lists, comparisons, and execution traces.
 - **Terminal:** Prints a text representation of the supplied result.
+
+### Capture Information
+
+When input or output values are omitted during capture, maarg records the omission reasons in the run's `capture_info` dictionary.
+
+For an individual `Run`, `display()` renders this information in a separate **Capture Information** section when the dictionary is non-empty.
+
+For example, the section may show:
+
+```python
+{
+    "omitted_outputs": {
+        "response": "exceeds_max_scalar_bytes"
+    }
+}
+```
+
+If no values were omitted, the section is not displayed.
 
 ### String previews
 

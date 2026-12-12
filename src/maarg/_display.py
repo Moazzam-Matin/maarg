@@ -87,12 +87,17 @@ def _render_run_html(run: Run) -> str:
 
     sections = []
 
-    for title, value in (
+    sections_to_render = [
         ("Inputs", run.inputs),
         ("Metrics", run.metrics),
         ("Artifacts", run.artifacts),
         ("Other Outputs", run.other),
-    ):
+    ]
+
+    if run.capture_info:
+        sections_to_render.append(("Capture Information", run.capture_info))
+
+    for title, value in sections_to_render:
         formatted = _format_value(_prepare_display_value(value))
 
         sections.append(
@@ -353,6 +358,13 @@ def _format_terminal(
         metrics = _prepare_display_value(result.metrics)
         artifacts = _prepare_display_value(result.artifacts)
         other = _prepare_display_value(result.other)
+        capture_info = ""
+
+        if result.capture_info:
+            capture_info = (
+                "\n\nCapture Information:\n"
+                f"{_format_value(_prepare_display_value(result.capture_info))}"
+            )
 
         return (
             f"{result!r}\n\n"
@@ -360,6 +372,7 @@ def _format_terminal(
             f"Metrics:\n{_format_value(metrics)}\n\n"
             f"Artifacts:\n{_format_value(artifacts)}\n\n"
             f"Other outputs:\n{_format_value(other)}"
+            f"{capture_info}"
         )
 
 

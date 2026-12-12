@@ -41,6 +41,41 @@ def test_display_single_run_in_terminal(capsys, monkeypatch):
     assert "0.95" in output
 
 
+def test_display_capture_info_in_terminal(capsys, monkeypatch):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    run = Run(
+        function="generate_response",
+        experiment="baseline",
+        inputs={},
+        capture_info={
+            "omitted_outputs": {
+                "response": "exceeds_max_scalar_bytes",
+            }
+        },
+    )
+
+    display(run)
+
+    output = capsys.readouterr().out
+
+    assert "Capture Information:" in output
+    assert "omitted_outputs" in output
+    assert "response" in output
+    assert "exceeds_max_scalar_bytes" in output
+
+
+def test_display_hides_empty_capture_info_in_terminal(capsys, monkeypatch):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    run = make_run()
+    display(run)
+
+    output = capsys.readouterr().out
+
+    assert "Capture Information:" not in output
+
+
 def test_display_multiple_runs_in_terminal(capsys, monkeypatch):
     monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
 
@@ -223,6 +258,53 @@ def test_display_multiple_runs_in_jupyter(monkeypatch):
     assert "Status" in output
     assert "success" in output
     assert "failed" in output
+
+
+def test_display_capture_info_in_jupyter(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    run = Run(
+        function="generate_response",
+        experiment="baseline",
+        inputs={},
+        capture_info={
+            "omitted_outputs": {
+                "<response>": "exceeds_max_scalar_bytes",
+            }
+        },
+    )
+
+    display(run)
+
+    assert len(captured) == 1
+
+    output = captured[0].data
+
+    assert "Capture Information" in output
+    assert "omitted_outputs" in output
+    assert "&lt;response&gt;" in output
+    assert "<response>" not in output
+    assert "exceeds_max_scalar_bytes" in output
 
 
 def test_display_previews_long_metrics_in_multiple_runs_jupyter(monkeypatch):

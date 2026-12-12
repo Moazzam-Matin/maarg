@@ -410,8 +410,62 @@ def test_track_with_custom_experiment_and_limits(storage):
     assert len(runs) == 1
     run = runs[0]
     assert run.inputs == {"epochs": 10}
+    assert run.capture_info == {
+        "omitted_inputs": {
+            "dataset": "unsupported_type",
+            "desc": "exceeds_max_scalar_bytes",
+        }
+    }
     assert run.metrics == {"accuracy": 0.98, "status": "done"}
     assert run.other == {}
+
+
+def test_track_records_omitted_outputs(storage):
+    @track(storage=storage)
+    def generate_response():
+        return {
+            "accuracy": 0.95,
+            "response": "x" * (32 * 1024 + 1),
+        }
+
+    generate_response()
+
+    runs = storage.list_by_function("generate_response")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.metrics == {"accuracy": 0.95}
+    assert run.capture_info == {
+        "omitted_outputs": {
+            "response": "exceeds_max_scalar_bytes",
+        }
+    }
+
+
+def test_track_records_omitted_inputs_and_outputs(storage):
+    @track(storage=storage)
+    def generate_response(dataset):
+        return {
+            "response": "x" * (32 * 1024 + 1),
+        }
+
+    generate_response(
+        dataset="y" * (32 * 1024 + 1),
+    )
+
+    runs = storage.list_by_function("generate_response")
+    assert len(runs) == 1
+
+    run = runs[0]
+
+    assert run.capture_info == {
+        "omitted_inputs": {
+            "dataset": "exceeds_max_scalar_bytes",
+        },
+        "omitted_outputs": {
+            "response": "exceeds_max_scalar_bytes",
+        },
+    }
 
 
 def test_track_preserves_nested_dictionary_after_sqlite_round_trip(storage):
@@ -438,16 +492,20 @@ def test_track_preserves_nested_dictionary_after_sqlite_round_trip(storage):
 
 def test_track_captures_exception_and_reraises(storage):
     @track(storage=storage, experiment="crash-test")
-    def faulty_function(x=5):
+    def faulty_function(x=5, dataset=None):
         raise ValueError("Something went wrong")
 
     with pytest.raises(ValueError, match="Something went wrong"):
-        faulty_function(x=10)
+        faulty_function(x=10, dataset="x" * (32 * 1024 + 1))
 
     runs = storage.list_by_experiment("crash-test")
     assert len(runs) == 1
     run = runs[0]
-    assert run.inputs == {"x": 10}
+    assert run.capture_info == {
+        "omitted_inputs": {
+            "dataset": "exceeds_max_scalar_bytes",
+        }
+    }
     assert run.metrics == {}
     assert run.other == {
         "status": "failed",

@@ -1,4 +1,3 @@
-
 # Execution Tracking
 
 maarg provides execution tracking through the `@track` decorator.
@@ -42,6 +41,31 @@ For a tracked execution, maarg captures:
 | Status | Whether execution succeeded or failed |
 | Exception | Error information when execution fails |
 | Run ID | Unique identifier for the execution |
+
+## Handling oversized inputs and outputs
+
+maarg applies capture limits to avoid storing excessively large values.
+
+When an input or output exceeds the applicable capture limits, maarg may omit that value rather than truncate it. This prevents partial values from being mistaken for complete data.
+
+Omission information is recorded in the run's `capture_info` dictionary, including the affected input or output and the reason it was omitted.
+
+You can inspect this information using `display()`:
+
+```python
+from maarg import display, get_runs
+
+runs = get_runs()
+display(runs[0])
+```
+
+You can also access it directly:
+
+```python
+print(runs[0].capture_info)
+```
+
+If no values were omitted, `capture_info` remains an empty dictionary.
 
 ## Tracking failures
 

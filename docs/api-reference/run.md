@@ -22,6 +22,7 @@ from maarg import Run
 | `run_id` | `str` | Unique identifier, generated automatically by default |
 | `timestamp` | `str` | UTC timestamp, generated automatically by default |
 | `parent_run_id` | `str \| None` | ID of the parent run, if this execution is nested |
+| `capture_info` | `dict[str, Any]` | Information about inputs and outputs omitted during capture, including the reason for each omission |
 
 ## Creating a Run
 
@@ -48,6 +49,41 @@ Fields with defaults can be omitted. In particular:
 - `run_id` is generated as a UUID.
 - `timestamp` is generated using the current UTC time.
 - `parent_run_id` defaults to `None`.
+- `capture_info` defaults to an empty dictionary.
+
+## Capture Information
+
+maarg may omit input or output values when they exceed configured capture limits or cannot be captured safely.
+
+Instead of silently truncating these values, maarg records the omission reason in `capture_info`.
+
+For example:
+
+```python
+{
+    "omitted_inputs": {
+        "dataset": "exceeds_max_scalar_bytes"
+    },
+    "omitted_outputs": {
+        "response": "exceeds_max_scalar_bytes"
+    }
+}
+```
+
+The `capture_info` dictionary can contain:
+
+- `omitted_inputs`: Input arguments that were omitted during capture.
+- `omitted_outputs`: Output values that were omitted during capture.
+
+Each entry maps the input argument or output name to its omission reason. If no values were omitted, `capture_info` remains an empty dictionary.
+
+You can inspect this information directly:
+
+```python
+print(run.capture_info)
+```
+
+You can also use `display(run)` to view capture information alongside the rest of the run details.
 
 ## Immutability
 
@@ -69,7 +105,7 @@ Converts the `Run` into a plain Python dictionary.
 data = run.to_dict()
 ```
 
-The returned dictionary includes all fields, including `run_id`, `timestamp`, and `parent_run_id`.
+The returned dictionary includes all fields, including `run_id`, `timestamp`, `parent_run_id`, and `capture_info`.
 
 ### `repr(run)`
 

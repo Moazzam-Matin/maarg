@@ -1,10 +1,9 @@
 """
 SQLite implementation of the maarg storage backend.
 
-Stores each Run as one row in a `runs` table. Complex fields (inputs,
-metrics, artifacts, other) are stored as JSON-serialized text, since
+Stores each Run as one row in a `runs` table. Complex fields (inputs, metrics, 
+artifacts, other, capture_info) are stored as JSON-serialized text, since 
 SQLite has no native nested-object column type.
-
 Connections are opened fresh for each method call rather than held
 open for the lifetime of this object — simplest correct behavior for
 v1, since we're not yet designing for concurrent/multi-process access.
@@ -25,7 +24,7 @@ DEFAULT_DB_PATH = Path(".maarg") / "runs.db"
 # SELECT — avoids relying on "SELECT *" matching table order by accident.
 _COLUMNS = (
     "run_id", "function", "experiment", "timestamp", "duration_sec",
-    "inputs", "metrics", "artifacts", "other", "parent_run_id",
+    "inputs", "metrics", "artifacts", "other", "parent_run_id", "capture_info",
 )
 
 _CREATE_TABLE_SQL = """
@@ -39,7 +38,8 @@ CREATE TABLE IF NOT EXISTS runs (
     metrics TEXT NOT NULL,
     artifacts TEXT NOT NULL,
     other TEXT NOT NULL,
-    parent_run_id TEXT
+    parent_run_id TEXT,
+    capture_info TEXT NOT NULL DEFAULT '{}'
 )
 """
 _CREATE_INDEX_SQL = (
@@ -83,6 +83,11 @@ class SQLiteStorage(StorageBackend):
 
             if "parent_run_id" not in columns:
                 conn.execute("ALTER TABLE runs ADD COLUMN parent_run_id TEXT")
+            if "capture_info" not in columns:
+                conn.execute(
+                    "ALTER TABLE runs "
+                    "ADD COLUMN capture_info TEXT NOT NULL DEFAULT '{}'"
+                )
             for sql in _CREATE_INDEX_SQL:
                 conn.execute(sql)
             conn.commit()
@@ -104,12 +109,14 @@ class SQLiteStorage(StorageBackend):
             json.dumps(run.artifacts),
             json.dumps(run.other),
             run.parent_run_id,
+            json.dumps(run.capture_info),
         )
 
     @staticmethod
     def _row_to_run(row: tuple) -> Run:
         (run_id, function, experiment, timestamp, duration_sec,
-         inputs_json, metrics_json, artifacts_json, other_json, parent_run_id) = row
+         inputs_json, metrics_json, artifacts_json, other_json,
+         parent_run_id, capture_info_json) = row
         return Run(
             run_id=run_id,
             function=function,
@@ -121,6 +128,7 @@ class SQLiteStorage(StorageBackend):
             artifacts=json.loads(artifacts_json),
             other=json.loads(other_json),
             parent_run_id=parent_run_id,
+            capture_info=json.loads(capture_info_json) if capture_info_json else {},
         )
 
     # ── StorageBackend implementation ────────────────────────────────

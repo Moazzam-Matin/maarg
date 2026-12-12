@@ -104,6 +104,7 @@ def track(
             str | None,
             Path,
             dict[str, Any],
+            dict[str, str],
         ]:
             backend = storage if storage is not None else _get_default_storage()
 
@@ -114,19 +115,27 @@ def track(
             bound = sig.bind(*args, **kwargs)
             bound.apply_defaults()
 
-            filtered_inputs = filter_inputs(
+            filtered_inputs, omitted_inputs = filter_inputs(
                 bound.arguments,
                 max_scalar_bytes=max_scalar_bytes,
                 max_collection_length=max_collection_length,
             )
 
-            return backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs
+            return (
+                backend,
+                run_id,
+                parent_run_id,
+                run_artifacts_dir,
+                filtered_inputs,
+                omitted_inputs,
+            )
 
         def record_failed_run(
             backend: StorageBackend,
             run_id: str,
             parent_run_id: str | None,
             filtered_inputs: dict[str, Any],
+            omitted_inputs: dict[str, str],
             exc: Exception,
             duration_sec: float,
         ) -> None:
@@ -137,6 +146,7 @@ def track(
                 inputs=filtered_inputs,
                 duration_sec=duration_sec,
                 parent_run_id=parent_run_id,
+                capture_info={"omitted_inputs": omitted_inputs} if omitted_inputs else {},
                 other={
                     "status": "failed",
                     "error_type": type(exc).__name__,
@@ -159,11 +169,14 @@ def track(
             parent_run_id: str | None,
             run_artifacts_dir: Path,
             filtered_inputs: dict[str, Any],
+            omitted_inputs: dict[str, str],
             result: Any,
             duration_sec: float,
         ) -> None:
             try:
-                metrics, artifacts, other = split_output(result, run_artifacts_dir)
+                metrics, artifacts, other, omitted_outputs = split_output(
+                    result, run_artifacts_dir
+                )
             except Exception as capture_exc:
                 if strict:
                     raise MaargTrackingError(
@@ -176,7 +189,7 @@ def track(
                     stacklevel=2,
                 )
 
-                metrics, artifacts, other = {}, [], {}
+                metrics, artifacts, other, omitted_outputs = {}, [], {}, {}
 
             successful_run = Run(
                 run_id=run_id,
@@ -188,6 +201,10 @@ def track(
                 other=other,
                 duration_sec=duration_sec,
                 parent_run_id=parent_run_id,
+                capture_info={
+                    **({"omitted_inputs": omitted_inputs} if omitted_inputs else {}),
+                    **({"omitted_outputs": omitted_outputs} if omitted_outputs else {}),
+                },
             )
 
             try:
@@ -206,7 +223,7 @@ def track(
 
         @functools.wraps(func)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
-            backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs = (
+            backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs, omitted_inputs = (
                 prepare_run(args, kwargs)
             )
 
@@ -219,7 +236,7 @@ def track(
                 except Exception as exc:
                     duration_sec = time.perf_counter() - start_time
                     record_failed_run(
-                        backend, run_id, parent_run_id, filtered_inputs, exc, duration_sec
+                        backend, run_id, parent_run_id, filtered_inputs, omitted_inputs, exc, duration_sec
                     )
                     raise
 
@@ -230,6 +247,7 @@ def track(
                     parent_run_id,
                     run_artifacts_dir,
                     filtered_inputs,
+                    omitted_inputs,
                     result,
                     duration_sec,
                 )
@@ -240,7 +258,7 @@ def track(
 
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
-            backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs = (
+            backend, run_id, parent_run_id, run_artifacts_dir, filtered_inputs, omitted_inputs = (
                 prepare_run(args, kwargs)
             )
             token = _current_run_id.set(run_id)
@@ -252,7 +270,7 @@ def track(
                 except Exception as exc:
                     duration_sec = time.perf_counter() - start_time
                     record_failed_run(
-                        backend, run_id, parent_run_id, filtered_inputs, exc, duration_sec
+                        backend, run_id, parent_run_id, filtered_inputs, omitted_inputs, exc, duration_sec
                     )
                     raise
 
@@ -264,6 +282,7 @@ def track(
                     parent_run_id,
                     run_artifacts_dir,
                     filtered_inputs,
+                    omitted_inputs,
                     result,
                     duration_sec,
                 )
