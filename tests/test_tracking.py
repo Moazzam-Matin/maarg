@@ -861,19 +861,20 @@ def test_async_generator_records_partial_stream_on_failure(storage):
 
 
 def test_async_generator_records_partial_stream_on_cancellation(storage):
-    started = asyncio.Event()
     cleanup = []
 
-    @track(storage=storage)
-    async def stream():
-        try:
-            yield "first chunk"
-            started.set()
-            await asyncio.Event().wait()
-        finally:
-            cleanup.append("closed")
-
     async def run():
+        started = asyncio.Event()
+
+        @track(storage=storage)
+        async def stream():
+            try:
+                yield "first chunk"
+                started.set()
+                await asyncio.Event().wait()
+            finally:
+                cleanup.append("closed")
+
         generator = stream()
 
         assert await generator.__anext__() == "first chunk"
