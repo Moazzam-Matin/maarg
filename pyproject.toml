@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maarg"
-version = "0.5.0"
+version = "0.5.1"
 description = "Lightweight execution tracking and observability for Python applications — automatically capture inputs, outputs, execution time, failures, and nested runs with a simple decorator."
 readme = "README.md"
 requires-python = ">=3.9"

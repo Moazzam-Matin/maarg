@@ -113,6 +113,7 @@ def export_csv(
         "run_id",
         "timestamp",
         "parent_run_id",
+        "capture_info",
     ]
 
     with destination.open("w", encoding="utf-8", newline="") as file:
@@ -122,7 +123,13 @@ def export_csv(
         for run in run_list:
             row = run.to_dict()
 
-            for field in ("inputs", "metrics", "artifacts", "other"):
+            for field in (
+                "inputs",
+                "metrics",
+                "artifacts",
+                "other",
+                "capture_info",
+            ):
                 row[field] = json.dumps(
                     row[field],
                     ensure_ascii=False,

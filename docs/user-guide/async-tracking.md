@@ -92,3 +92,47 @@ Async tracking is particularly useful for applications involving:
 - Concurrent tasks
 - AI and LLM calls
 - Retrieval-augmented generation (RAG) pipelines
+
+## Asynchronous generators and streaming
+
+maarg also supports tracking asynchronous generator functions.
+
+Unlike regular asynchronous functions, asynchronous generators produce values incrementally using `yield`. maarg tracks their execution while they are being consumed.
+
+```python
+import asyncio
+from maarg import track
+
+@track
+async def generate_response():
+    for chunk in ["Hello", " ", "world!"]:
+        await asyncio.sleep(0.2)
+        yield chunk
+
+async def main():
+    async for chunk in generate_response():
+        print(chunk, end="")
+
+asyncio.run(main())
+```
+
+maarg records streaming metadata in `Run.capture_info["stream"]`, including:
+
+- `chunk_count`: Number of yielded chunks.
+- `total_bytes`: Total UTF-8 bytes from yielded strings and the actual bytes from yielded `bytes` objects. Other types contribute zero bytes.
+- `preview`: A bounded preview of yielded string chunks.
+- `status`: Whether the stream completed, was closed early, or failed.
+
+Streaming metadata is recorded even when a stream produces no chunks.
+
+### Handling failures and early closure
+
+Exceptions raised during iteration are recorded, including metadata for chunks yielded before the failure. The original exception is propagated to the caller.
+
+Explicitly closing an asynchronous generator using `aclose()` records its status as `closed_early`. This is not treated as an application failure.
+
+If a generator is abandoned without being explicitly closed, finalization is not guaranteed to happen immediately. For reliable tracking, consume the stream fully or close it explicitly.
+
+### Streaming limitations
+
+Asynchronous generators cannot return a final value using `return value`. Their tracked output consists of the yielded chunks and streaming metadata.

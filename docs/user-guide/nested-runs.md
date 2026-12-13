@@ -80,11 +80,74 @@ asyncio.run(main())
 
 Each execution maintains its own parent-child relationship, even when multiple tasks run concurrently.
 
-## Current limitations
+## Retrieving a trace
 
-Nested relationships are recorded automatically, but maarg does not yet provide a dedicated public helper for retrieving an entire trace tree.
+Use `get_trace()` to retrieve a run and its complete nested execution hierarchy.
 
-You can inspect individual runs and their `parent_run_id` values using the available run-retrieval functionality.
+```python
+from maarg import get_trace
+
+trace = get_trace(run_id="your-run-id")
+
+if trace is not None:
+    print(trace.run.function)
+
+    for child in trace.children:
+        print(child.run.function)
+```
+
+The returned `Trace` object contains:
+
+- `run`: The `Run` represented by the current node.
+- `children`: A tuple of child `Trace` objects.
+
+Because each child is also a `Trace`, you can recursively inspect deeper levels of execution.
+
+### Displaying a trace
+
+```python
+from maarg import display, get_trace
+
+trace = get_trace(run_id="your-run-id")
+
+if trace is not None:
+    display(trace)
+```
+
+`display()` presents the trace as a nested tree in both terminal and Jupyter environments. Each node shows the function name, execution status, and duration. Failed executions also include their recorded error information.
+
+### Inspecting nested runs
+
+For example, consider this hierarchy:
+
+```text
+generate_answer
+└── retrieve_documents
+    └── search_database
+```
+
+You can access each level through `children`:
+
+```python
+trace = get_trace(run_id="root-run-id")
+
+if trace is not None and trace.children:
+    retrieval = trace.children[0]
+
+    if retrieval.children:
+        search = retrieval.children[0]
+        print(search.run.function)
+```
+
+### Retrieving a child independently
+
+You can also pass a child run's ID to `get_trace()`. The returned trace starts at that child and includes its descendants, without automatically ascending to its parent.
+
+If the requested run does not exist, `get_trace()` returns `None`.
+
+Failed executions are included in the trace, allowing you to inspect their recorded status and error information.
+
+`get_runs()` remains available for retrieving a flat list of runs. Use `get_trace()` when you need to inspect their parent-child hierarchy.
 
 ## When is this useful?
 

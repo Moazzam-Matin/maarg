@@ -2,7 +2,7 @@
 top_n / best_run / filter_runs)."""
 
 import maarg
-from maarg import best_run, filter_runs, get_runs, top_n
+from maarg import best_run, filter_runs, get_runs, get_trace, top_n
 from maarg._models import Run
 from maarg.storage._sqlite import SQLiteStorage
 
@@ -86,3 +86,121 @@ def test_query_is_no_longer_a_confusing_top_level_attribute():
     """Regression test for the maarg.query collision found during dogfooding —
     internal modules are now underscore-prefixed and shouldn't surface here."""
     assert "query" not in dir(maarg)
+
+
+def test_get_trace_returns_root_with_multiple_children(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    root = make_run(run_id="root", timestamp="2026-01-01T00:00:00")
+    child1 = make_run(
+        run_id="child-1",
+        parent_run_id="root",
+        timestamp="2026-01-01T00:01:00",
+    )
+    child2 = make_run(
+        run_id="child-2",
+        parent_run_id="root",
+        timestamp="2026-01-01T00:02:00",
+    )
+    seed(storage, [root, child2, child1])
+
+    trace = get_trace("root", storage=storage)
+
+    assert trace.run == root
+    assert [child.run.run_id for child in trace.children] == [
+        "child-1",
+        "child-2",
+    ]
+
+
+def test_get_trace_reconstructs_nested_hierarchy(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    root = make_run(run_id="root")
+    child = make_run(run_id="child", parent_run_id="root")
+    grandchild = make_run(run_id="grandchild", parent_run_id="child")
+    seed(storage, [root, child, grandchild])
+
+    trace = get_trace("root", storage=storage)
+
+    assert trace.children[0].run == child
+    assert trace.children[0].children[0].run == grandchild
+
+
+def test_get_trace_can_start_from_child(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    root = make_run(run_id="root")
+    child = make_run(run_id="child", parent_run_id="root")
+    grandchild = make_run(run_id="grandchild", parent_run_id="child")
+    seed(storage, [root, child, grandchild])
+
+    trace = get_trace("child", storage=storage)
+
+    assert trace.run == child
+    assert trace.children[0].run == grandchild
+
+
+def test_get_trace_returns_leaf_and_none_for_unknown_id(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    leaf = make_run(run_id="leaf")
+    seed(storage, [leaf])
+
+    trace = get_trace("leaf", storage=storage)
+
+    assert trace.run == leaf
+    assert trace.children == ()
+    assert get_trace("missing", storage=storage) is None
+
+
+def test_get_trace_handles_child_saved_before_parent(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    root = make_run(run_id="root")
+    child = make_run(run_id="child", parent_run_id="root")
+
+    seed(storage, [child, root])
+
+    trace = get_trace("root", storage=storage)
+
+    assert trace.run == root
+    assert len(trace.children) == 1
+    assert trace.children[0].run == child
+
+
+def test_get_trace_includes_failed_child_run(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    root = make_run(run_id="root")
+    failed_child = make_run(
+        run_id="failed-child",
+        parent_run_id="root",
+        other={
+            "status": "failed",
+            "error_type": "ValueError",
+            "error_message": "Invalid input",
+        },
+    )
+    seed(storage, [root, failed_child])
+
+    trace = get_trace("root", storage=storage)
+
+    assert len(trace.children) == 1
+    assert trace.children[0].run == failed_child
+    assert trace.children[0].run.other["status"] == "failed"
+
+
+def test_get_trace_handles_cycle_without_infinite_recursion(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "t.db")
+
+    run_a = make_run(run_id="a", parent_run_id="b")
+    run_b = make_run(run_id="b", parent_run_id="a")
+    seed(storage, [run_a, run_b])
+
+    trace = get_trace("a", storage=storage)
+
+    assert trace.run == run_a
+    assert len(trace.children) == 1
+    assert trace.children[0].run == run_b
+    assert trace.children[0].children == ()

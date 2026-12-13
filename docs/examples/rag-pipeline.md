@@ -77,22 +77,46 @@ retrieval_runs = get_runs(
 display(retrieval_runs)
 ```
 
-## 4. Inspect the parent-child relationship
+## 4. Inspect the execution hierarchy
 
-Each child run contains the identifier of its parent.
+Use `get_trace()` to reconstruct the complete execution hierarchy from a parent run ID.
 
 ```python
-for run in runs:
-    print(
-        run.function,
-        "->",
-        run.parent_run_id,
-    )
+from maarg import get_trace, display
+
+root_runs = [
+    run for run in runs
+    if run.parent_run_id is None
+]
+
+for root_run in root_runs:
+    trace = get_trace(root_run.run_id)
+
+    if trace is not None:
+        display(trace)
 ```
 
-The parent run has `parent_run_id=None` when it is not itself nested.
+The resulting trace represents the pipeline execution as a nested tree:
 
-You can use these identifiers to understand which executions belong to the same pipeline invocation.
+```text
+rag_pipeline
+├── retrieve_documents
+└── generate_answer
+```
+
+Each node contains its `Run` object and its child traces. You can inspect individual nodes programmatically:
+
+```python
+trace = get_trace(root_runs[0].run_id)
+
+if trace is not None:
+    print("Root:", trace.run.function)
+
+    for child in trace.children:
+        print("Child:", child.run.function)
+```
+
+You can also retrieve a child run independently using its run ID. The resulting trace starts at that child and includes its descendants.
 
 ## What this example demonstrates
 
@@ -100,9 +124,9 @@ You can use these identifiers to understand which executions belong to the same 
 - Recording retrieval and generation as separate executions.
 - Automatically associating nested executions.
 - Retrieving runs by experiment and function.
-- Inspecting parent-child relationships.
-
-**Current limitation:** maarg records parent-child relationships but does not yet provide a dedicated public trace-tree retrieval helper. You can inspect `parent_run_id` and match run IDs yourself.
+- Reconstructing execution hierarchies with `get_trace()`.
+- Displaying nested traces with `display()`.
+- Inspecting individual execution nodes programmatically.
 
 **Important:** The retrieval and generation functions above are illustrative placeholders. They do not call a real vector database or LLM provider.
 

@@ -410,8 +410,62 @@ def test_track_with_custom_experiment_and_limits(storage):
     assert len(runs) == 1
     run = runs[0]
     assert run.inputs == {"epochs": 10}
+    assert run.capture_info == {
+        "omitted_inputs": {
+            "dataset": "unsupported_type",
+            "desc": "exceeds_max_scalar_bytes",
+        }
+    }
     assert run.metrics == {"accuracy": 0.98, "status": "done"}
     assert run.other == {}
+
+
+def test_track_records_omitted_outputs(storage):
+    @track(storage=storage)
+    def generate_response():
+        return {
+            "accuracy": 0.95,
+            "response": "x" * (32 * 1024 + 1),
+        }
+
+    generate_response()
+
+    runs = storage.list_by_function("generate_response")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.metrics == {"accuracy": 0.95}
+    assert run.capture_info == {
+        "omitted_outputs": {
+            "response": "exceeds_max_scalar_bytes",
+        }
+    }
+
+
+def test_track_records_omitted_inputs_and_outputs(storage):
+    @track(storage=storage)
+    def generate_response(dataset):
+        return {
+            "response": "x" * (32 * 1024 + 1),
+        }
+
+    generate_response(
+        dataset="y" * (32 * 1024 + 1),
+    )
+
+    runs = storage.list_by_function("generate_response")
+    assert len(runs) == 1
+
+    run = runs[0]
+
+    assert run.capture_info == {
+        "omitted_inputs": {
+            "dataset": "exceeds_max_scalar_bytes",
+        },
+        "omitted_outputs": {
+            "response": "exceeds_max_scalar_bytes",
+        },
+    }
 
 
 def test_track_preserves_nested_dictionary_after_sqlite_round_trip(storage):
@@ -438,16 +492,20 @@ def test_track_preserves_nested_dictionary_after_sqlite_round_trip(storage):
 
 def test_track_captures_exception_and_reraises(storage):
     @track(storage=storage, experiment="crash-test")
-    def faulty_function(x=5):
+    def faulty_function(x=5, dataset=None):
         raise ValueError("Something went wrong")
 
     with pytest.raises(ValueError, match="Something went wrong"):
-        faulty_function(x=10)
+        faulty_function(x=10, dataset="x" * (32 * 1024 + 1))
 
     runs = storage.list_by_experiment("crash-test")
     assert len(runs) == 1
     run = runs[0]
-    assert run.inputs == {"x": 10}
+    assert run.capture_info == {
+        "omitted_inputs": {
+            "dataset": "exceeds_max_scalar_bytes",
+        }
+    }
     assert run.metrics == {}
     assert run.other == {
         "status": "failed",
@@ -635,3 +693,400 @@ def test_async_capture_failure_strict_false_preserves_result(storage, monkeypatc
     assert len(runs) == 1
     assert runs[0].metrics == {}
     assert runs[0].other == {}
+
+
+def test_generator_send_is_forwarded():
+    received = []
+
+    @track()
+    def stream():
+        value = yield "ready"
+        received.append(value)
+        yield "done"
+
+    generator = stream()
+
+    assert next(generator) == "ready"
+    assert generator.send("hello") == "done"
+
+    with pytest.raises(StopIteration):
+        next(generator)
+
+    assert received == ["hello"]
+
+
+def test_generator_throw_is_forwarded():
+    received = []
+
+    @track()
+    def stream():
+        try:
+            yield "ready"
+        except ValueError as exc:
+            received.append(str(exc))
+            yield "recovered"
+
+    generator = stream()
+
+    assert next(generator) == "ready"
+    assert generator.throw(ValueError("test error")) == "recovered"
+
+    with pytest.raises(StopIteration):
+        next(generator)
+
+    assert received == ["test error"]
+
+
+def test_generator_close_is_forwarded():
+    cleanup = []
+
+    @track()
+    def stream():
+        try:
+            yield "ready"
+            yield "next"
+        finally:
+            cleanup.append("closed")
+
+    generator = stream()
+
+    assert next(generator) == "ready"
+    generator.close()
+
+    assert cleanup == ["closed"]
+
+
+def test_async_generator_asend_is_forwarded():
+    received = []
+
+    @track()
+    async def stream():
+        value = yield "ready"
+        received.append(value)
+        yield "done"
+
+    async def run():
+        generator = stream()
+
+        assert await generator.__anext__() == "ready"
+        assert await generator.asend("hello") == "done"
+
+        with pytest.raises(StopAsyncIteration):
+            await generator.__anext__()
+
+    asyncio.run(run())
+
+    assert received == ["hello"]
+
+
+def test_async_generator_athrow_is_forwarded():
+    received = []
+
+    @track()
+    async def stream():
+        try:
+            yield "ready"
+        except ValueError as exc:
+            received.append(str(exc))
+            yield "recovered"
+
+    async def run():
+        generator = stream()
+
+        assert await generator.__anext__() == "ready"
+        assert await generator.athrow(ValueError("test error")) == "recovered"
+
+        with pytest.raises(StopAsyncIteration):
+            await generator.__anext__()
+
+    asyncio.run(run())
+
+    assert received == ["test error"]
+
+
+def test_async_generator_aclose_is_forwarded():
+    cleanup = []
+
+    @track()
+    async def stream():
+        try:
+            yield "ready"
+            yield "next"
+        finally:
+            cleanup.append("closed")
+
+    async def run():
+        generator = stream()
+
+        assert await generator.__anext__() == "ready"
+        await generator.aclose()
+
+    asyncio.run(run())
+
+    assert cleanup == ["closed"]
+
+
+def test_async_generator_records_partial_stream_on_failure(storage):
+    @track(storage=storage)
+    async def stream():
+        yield "hello"
+        yield b" world"
+        raise RuntimeError("stream failed")
+
+    async def run():
+        generator = stream()
+
+        assert await generator.__anext__() == "hello"
+        assert await generator.__anext__() == b" world"
+
+        with pytest.raises(RuntimeError, match="stream failed"):
+            await generator.__anext__()
+
+    asyncio.run(run())
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.capture_info["stream"] == {
+        "chunk_count": 2,
+        "total_bytes": 11,
+        "status": "failed",
+        "preview": ["hello"],
+    }
+    assert run.other["status"] == "failed"
+    assert run.other["error_type"] == "RuntimeError"
+    assert run.other["error_message"] == "stream failed"
+    assert run.duration_sec >= 0.0
+
+
+def test_async_generator_records_partial_stream_on_cancellation(storage):
+    cleanup = []
+
+    async def run():
+        started = asyncio.Event()
+
+        @track(storage=storage)
+        async def stream():
+            try:
+                yield "first chunk"
+                started.set()
+                await asyncio.Event().wait()
+            finally:
+                cleanup.append("closed")
+
+        generator = stream()
+
+        assert await generator.__anext__() == "first chunk"
+
+        task = asyncio.create_task(generator.__anext__())
+
+        await started.wait()
+        task.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run())
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.capture_info["stream"] == {
+        "chunk_count": 1,
+        "total_bytes": 11,
+        "status": "failed",
+        "preview": ["first chunk"],
+    }
+    assert run.other["status"] == "failed"
+    assert run.other["error_type"] == "CancelledError"
+    assert run.duration_sec >= 0.0
+    assert cleanup == ["closed"]
+
+# ---------------------------------------------------------------------------
+# Streaming lifecycle and capture metadata
+# ---------------------------------------------------------------------------
+
+
+def test_generator_records_completed_stream_and_final_return_value(storage):
+    @track(storage=storage)
+    def stream():
+        yield "hello"
+        yield b" world"
+        return {"answer": 42}
+
+    generator = stream()
+    chunks = []
+
+    while True:
+        try:
+            chunks.append(next(generator))
+        except StopIteration as stop:
+            final_value = stop.value
+            break
+
+    assert chunks == ["hello", b" world"]
+    assert final_value == {"answer": 42}
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.metrics == {"answer": 42}
+    assert run.capture_info["stream"] == {
+        "chunk_count": 2,
+        "total_bytes": 11,
+        "status": "completed",
+        "preview": ["hello"],
+    }
+    assert run.other["status"] == "completed"
+    assert run.duration_sec >= 0.0
+
+
+def test_generator_records_partial_stream_on_failure(storage):
+    @track(storage=storage)
+    def stream():
+        yield "hello"
+        yield b" world"
+        raise RuntimeError("stream failed")
+
+    generator = stream()
+
+    assert next(generator) == "hello"
+    assert next(generator) == b" world"
+
+    with pytest.raises(RuntimeError, match="stream failed"):
+        next(generator)
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.capture_info["stream"] == {
+        "chunk_count": 2,
+        "total_bytes": 11,
+        "status": "failed",
+        "preview": ["hello"],
+    }
+    assert run.other == {
+        "status": "failed",
+        "error_type": "RuntimeError",
+        "error_message": "stream failed",
+    }
+    assert run.duration_sec >= 0.0
+
+
+def test_generator_records_closed_early_stream(storage):
+    cleanup = []
+
+    @track(storage=storage)
+    def stream():
+        try:
+            yield "first"
+            yield "second"
+        finally:
+            cleanup.append("closed")
+
+    generator = stream()
+    assert next(generator) == "first"
+    generator.close()
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.capture_info["stream"] == {
+        "chunk_count": 1,
+        "total_bytes": 5,
+        "status": "closed_early",
+        "preview": ["first"],
+    }
+    assert run.other["status"] == "closed_early"
+    assert run.duration_sec >= 0.0
+    assert cleanup == ["closed"]
+
+
+def test_async_generator_records_completed_stream(storage):
+    @track(storage=storage)
+    async def stream():
+        yield "hello"
+        yield b" world"
+        yield 42
+
+    async def consume():
+        return [chunk async for chunk in stream()]
+
+    chunks = asyncio.run(consume())
+
+    assert chunks == ["hello", b" world", 42]
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.capture_info["stream"] == {
+        "chunk_count": 3,
+        "total_bytes": 11,
+        "status": "completed",
+        "preview": ["hello"],
+    }
+    assert run.other["status"] == "completed"
+    assert run.duration_sec >= 0.0
+
+
+def test_async_generator_records_closed_early_stream(storage):
+    cleanup = []
+
+    @track(storage=storage)
+    async def stream():
+        try:
+            yield "first"
+            yield "second"
+        finally:
+            cleanup.append("closed")
+
+    async def consume_and_close():
+        generator = stream()
+        assert await generator.__anext__() == "first"
+        await generator.aclose()
+
+    asyncio.run(consume_and_close())
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    run = runs[0]
+    assert run.capture_info["stream"] == {
+        "chunk_count": 1,
+        "total_bytes": 5,
+        "status": "closed_early",
+        "preview": ["first"],
+    }
+    assert run.other["status"] == "closed_early"
+    assert run.duration_sec >= 0.0
+    assert cleanup == ["closed"]
+
+
+def test_stream_preview_respects_configured_collection_and_scalar_limits(storage):
+    @track(
+        storage=storage,
+        max_collection_length=2,
+        max_scalar_bytes=4,
+    )
+    def stream():
+        yield "abcdefgh"
+        yield "ijklmnop"
+        yield "qrst"
+
+    assert list(stream()) == ["abcdefgh", "ijklmnop", "qrst"]
+
+    runs = storage.list_by_function("stream")
+    assert len(runs) == 1
+
+    stream_info = runs[0].capture_info["stream"]
+    assert stream_info["chunk_count"] == 3
+    assert stream_info["total_bytes"] == 20
+    assert stream_info["status"] == "completed"
+    assert stream_info["preview"] == ["abcd", "ijkl"]
+

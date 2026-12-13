@@ -27,6 +27,11 @@ def sample_run():
         },
         artifacts=[{"name": "model.pkl", "path": "artifacts/model.pkl"}],
         other={"status": "success"},
+        capture_info={
+            "omitted_inputs": {
+                "prompt": "exceeds_max_scalar_bytes"
+            }
+        },
         duration_sec=2.5,
     )
 
@@ -194,6 +199,7 @@ def test_export_csv_preserves_nested_values(tmp_path, sample_run):
     assert json.loads(row["metrics"]) == sample_run.metrics
     assert json.loads(row["artifacts"]) == sample_run.artifacts
     assert json.loads(row["other"]) == sample_run.other
+    assert json.loads(row["capture_info"]) == sample_run.capture_info
 
 
 def test_export_csv_creates_parent_directories(tmp_path, sample_run):
@@ -252,6 +258,7 @@ def test_export_csv_writes_header(tmp_path, sample_run):
         "run_id",
         "timestamp",
         "parent_run_id",
+        "capture_info",
     ]
 
 

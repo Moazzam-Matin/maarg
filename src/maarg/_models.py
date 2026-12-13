@@ -32,6 +32,7 @@ class Run:
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
     parent_run_id: str | None = None
+    capture_info: dict[str, Any] = field(default_factory=dict)
 
 
     def __repr__(self) -> str:
@@ -111,3 +112,11 @@ class Run:
     def to_dict(self) -> dict[str, Any]:
         """Serialize this run to a plain dict (e.g. for JSON/SQLite storage)."""
         return asdict(self)
+    
+
+@dataclass(frozen=True)
+class Trace:
+    """A run and its nested child runs."""
+
+    run: Run
+    children: tuple[Trace, ...] = ()

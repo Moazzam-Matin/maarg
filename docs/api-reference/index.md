@@ -14,6 +14,7 @@ All public objects can be imported directly from `maarg`.
 - [`filter_runs`](querying.md#filter_runs) — Filter runs by status, experiment, and input values.
 - [`top_n`](querying.md#top_n) — Rank runs by a metric.
 - [`best_run`](querying.md#best_run) — Retrieve the best run for a metric.
+- [`get_trace`](querying.md#get_trace) — Reconstruct a parent-child execution hierarchy.
 
 ## Comparison and Display
 
@@ -28,6 +29,7 @@ All public objects can be imported directly from `maarg`.
 ## Data Model
 
 - [`Run`](run.md) — Immutable record of a tracked execution.
+- [`Trace`](run.md#trace) — Recursive representation of a run and its child executions.
 
 ## Storage
 
