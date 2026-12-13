@@ -43,6 +43,41 @@ runs = get_runs(
 )
 ```
 
+## `get_trace()`
+
+Retrieve a run and its nested child executions as a recursive `Trace` object.
+
+```python
+get_trace(
+    run_id,
+    *,
+    storage=None,
+)
+```
+
+| Parameter | Description |
+| --- | --- |
+| `run_id` | ID of the run whose execution hierarchy should be retrieved |
+| `storage` | Optional storage backend; defaults to the backend used by `@track` |
+
+Returns a `Trace` object containing the requested run and its nested children, or `None` if the run does not exist.
+
+Example:
+
+```python
+from maarg import get_trace
+
+trace = get_trace(run_id)
+
+if trace is not None:
+    print(trace.run.function)
+
+    for child in trace.children:
+        print(child.run.function)
+```
+
+Unlike `get_runs()`, which returns a flat list of runs, `get_trace()` reconstructs the parent-child execution hierarchy.
+
 ## `filter_runs()`
 
 Filter a collection of runs by status, experiment, and captured input values.

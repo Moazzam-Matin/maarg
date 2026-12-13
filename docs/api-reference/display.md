@@ -143,6 +143,32 @@ For example, the section may show:
 
 If no values were omitted, the section is not displayed.
 
+### Streaming Information
+
+For tracked generator and asynchronous generator executions, `display()` presents streaming metadata in a separate **Stream** section.
+
+The section includes:
+
+| Field | Description |
+| --- | --- |
+| `chunk_count` | Number of yielded chunks |
+| `total_bytes` | Total UTF-8 bytes from string chunks and actual bytes from byte chunks |
+| `preview` | Bounded preview of yielded string chunks |
+| `status` | Stream completion status: `completed`, `closed_early`, or `failed` |
+
+For example:
+
+```python
+{
+    "chunk_count": 3,
+    "total_bytes": 18,
+    "status": "completed",
+    "preview": ["Hello", " world", "!"]
+}
+```
+
+The stream section is displayed independently of **Capture Information**. Both sections appear when their respective metadata is available.
+
 ### String previews
 
 Long strings are shortened to keep displayed output readable.

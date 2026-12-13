@@ -89,3 +89,33 @@ A decorator keeps tracking separate from application logic.
 You can introduce execution tracking without filling your business logic with manual logging statements.
 
 This makes it easier to observe existing Python applications while keeping their code readable.
+
+## Tracking streaming executions
+
+maarg also supports synchronous and asynchronous generator functions.
+
+Unlike regular functions, generators produce values incrementally. maarg tracks their execution while they are being consumed. The execution timer starts when iteration begins, rather than when the generator object is created.
+
+For example:
+
+```python
+@track
+def generate_response():
+    yield "Hello"
+    yield " world!"
+```
+
+You can consume the generated values normally:
+
+```python
+for chunk in generate_response():
+    print(chunk, end="")
+```
+
+maarg records streaming metadata, including the number of yielded chunks, total bytes, a bounded preview, execution duration, and completion status.
+
+Streams that complete normally, are explicitly closed early, or fail are recorded with their respective statuses.
+
+For `total_bytes`, string chunks are measured using their UTF-8 byte length, bytes chunks use their actual byte length, and other object types contribute zero bytes.
+
+For detailed examples and streaming behavior, see the [Asynchronous Tracking guide](async-tracking.md) and the [track API Reference](../api-reference/track.md).

@@ -75,6 +75,69 @@ The function remains asynchronous and must still be awaited.
 result = await fetch_data("example")
 ```
 
+## Generator functions and streaming
+
+`track` supports both synchronous and asynchronous generator functions.
+
+### Synchronous generators
+
+```python
+@track
+def generate_response():
+    yield "Hello"
+    yield " world!"
+    return {"tokens": 2}
+
+stream = generate_response()
+
+while True:
+    try:
+        chunk = next(stream)
+        print(chunk)
+    except StopIteration as stop:
+        final_result = stop.value
+        break
+
+print(final_result)
+```
+
+The generator is tracked while it is consumed. Its final return value, if any, is captured separately from the yielded chunks.
+
+### Asynchronous generators
+
+```python
+@track
+async def generate_response():
+    yield "Hello"
+    yield " world!"
+
+async for chunk in generate_response():
+    print(chunk)
+```
+
+Asynchronous generators are tracked during iteration and support explicit closure using `aclose()`.
+
+### Streaming metadata
+
+Streaming metadata is stored in `Run.capture_info["stream"]`:
+
+Streaming metadata is recorded when iteration begins, even if the generator produces no chunks. The execution duration measures the time spent executing and consuming the generator.
+
+| Field | Description |
+| --- | --- |
+| `chunk_count` | Number of yielded chunks |
+| `total_bytes` | Total bytes from yielded strings (UTF-8) and bytes objects |
+| `preview` | Bounded preview of yielded string chunks |
+| `status` | `completed`, `closed_early`, or `failed` |
+
+The `preview` contains only string chunks and is bounded by the configured collection and scalar capture limits.
+
+Other yielded object types contribute to the chunk count but not to `total_bytes`.
+
+Exceptions are recorded and propagated. Explicitly closing a stream records `closed_early`, not an application failure.
+
+Abandoned generators may not be finalized immediately. Fully consume or explicitly close streams for reliable tracking.
+
 ## Strict mode
 
 By default, tracking failures produce warnings rather than replacing the application's successful result.
@@ -90,7 +153,6 @@ This setting does not replace exceptions raised by the decorated application fun
 - Omission reasons are recorded in the run's `capture_info` dictionary, under `omitted_inputs` or `omitted_outputs`, as applicable.
 - Input values that cannot be captured safely may also be omitted with a recorded reason.
 - Nested execution relationships are recorded automatically.
-- Streaming generators are not currently supported as tracked execution streams.
 
 You can inspect omission information through `run.capture_info` or by calling `display(run)`.
 

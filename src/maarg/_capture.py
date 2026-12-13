@@ -254,7 +254,8 @@ def split_output(
     dict[str, str],
 ]:
     """
-    Classify a function's return value into (metrics, artifacts, other).
+    Classify a function's return value into metrics, artifacts, other,
+    and reasons for omitted outputs.
 
     Dictionary outputs preserve JSON-compatible values as structured metrics.
     Registered artifact types are saved separately. Unsupported values fall

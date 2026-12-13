@@ -2,6 +2,27 @@
 
 All notable changes to maarg are documented here.
 
+## [0.5.1] — Unreleased
+
+### Added
+
+- Added `get_trace()` to reconstruct and inspect parent-child execution hierarchies, including failed runs.
+- Added support for tracking synchronous generators and asynchronous generators with `@track`.
+- Added streaming execution metadata, including chunk count, total bytes, bounded previews, execution duration, and completion status.
+- Added capture information to identify inputs and outputs omitted because they exceed capture limits or cannot be safely captured.
+
+### Improved
+
+- Improved `display()` with hierarchical trace presentation in terminal and Jupyter environments.
+- Added execution status and streaming information to run and trace displays.
+- Improved oversized input and output handling by recording omission reasons instead of silently discarding values.
+- Preserved partial streaming metadata when generators fail or are explicitly closed early.
+
+### Documentation and Testing
+
+- Added documentation and practical examples for trace inspection, streaming, and asynchronous generators.
+- Added regression tests for trace reconstruction, execution presentation, oversized value handling, and streaming behaviour.
+
 ## [0.5.0] — 2026-12-08
 
 ### Added

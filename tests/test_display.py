@@ -307,6 +307,57 @@ def test_display_capture_info_in_jupyter(monkeypatch):
     assert "exceeds_max_scalar_bytes" in output
 
 
+def test_display_stream_info_in_jupyter(monkeypatch):
+    captured = []
+
+    class FakeHTML:
+        def __init__(self, data):
+            self.data = data
+
+    def fake_display(value):
+        captured.append(value)
+
+    ipython_module = ModuleType("IPython")
+    ipython_module.__path__ = []
+
+    display_module_ipython = ModuleType("IPython.display")
+    display_module_ipython.HTML = FakeHTML
+    display_module_ipython.display = fake_display
+
+    monkeypatch.setitem(sys.modules, "IPython", ipython_module)
+    monkeypatch.setitem(
+        sys.modules, "IPython.display", display_module_ipython
+    )
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: True)
+
+    run = Run(
+        function="generate_response",
+        experiment="baseline",
+        inputs={},
+        capture_info={
+            "stream": {
+                "chunk_count": 3,
+                "total_bytes": 15,
+                "status": "completed",
+                "preview": ["Hello", " world", "!"],
+            }
+        },
+    )
+
+    display(run)
+
+    assert len(captured) == 1
+
+    output = captured[0].data
+
+    assert "Stream" in output
+    assert "chunk_count" in output
+    assert "total_bytes" in output
+    assert "completed" in output
+    assert "Hello" in output
+    assert "Capture Information" not in output
+
+
 def test_display_previews_long_metrics_in_multiple_runs_jupyter(monkeypatch):
     captured = []
 
@@ -793,6 +844,33 @@ def test_display_previews_long_strings_in_terminal(capsys, monkeypatch):
     assert run.other["metadata"]["response"] == long_text
 
 
+def test_display_stream_info_in_terminal(capsys, monkeypatch):
+    monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
+
+    run = Run(
+        function="generate_response",
+        experiment="baseline",
+        inputs={},
+        capture_info={
+            "stream": {
+                "chunk_count": 3,
+                "total_bytes": 15,
+                "status": "completed",
+                "preview": ["Hello", " world", "!"],
+            }
+        },
+    )
+
+    display(run)
+
+    output = capsys.readouterr().out
+
+    assert "Stream:" in output
+    assert "chunk_count" in output
+    assert "total_bytes" in output
+    assert "completed" in output
+    assert "Hello" in output
+    assert "Capture Information:" not in output
 
 
 

@@ -30,6 +30,9 @@ def _preview_string(value: str, limit: int = 150) -> str:
 
     return compact[:limit].rstrip() + "..."
 
+def _get_run_status(run: Run) -> str:
+    """Return the run status, defaulting to success for older runs."""
+    return run.other.get("status", "success")
 
 def _prepare_display_value(value: Any) -> Any:
     """Create a display-safe copy with previews for string values."""
@@ -70,9 +73,7 @@ def _render_run_html(run: Run) -> str:
         "Experiment": run.experiment,
         "Run ID": run.run_id,
         "Timestamp": run.timestamp,
-        "Status": (
-            "failed" if run.other.get("status") == "failed" else "success"
-        ),
+        "Status": _get_run_status(run),
         "Duration": f"{run.duration_sec:.4f} seconds",
     }
 
@@ -94,8 +95,19 @@ def _render_run_html(run: Run) -> str:
         ("Other Outputs", run.other),
     ]
 
-    if run.capture_info:
-        sections_to_render.append(("Capture Information", run.capture_info))
+    stream_info = run.capture_info.get("stream")
+
+    if stream_info:
+        sections_to_render.append(("Stream", stream_info))
+
+    capture_info = {
+        key: value
+        for key, value in run.capture_info.items()
+        if key != "stream"
+    }
+
+    if capture_info:
+        sections_to_render.append(("Capture Information", capture_info))
 
     for title, value in sections_to_render:
         formatted = _format_value(_prepare_display_value(value))
@@ -132,7 +144,7 @@ def _render_runs_html(runs: Sequence[Run]) -> str:
             _format_value(_prepare_display_value(run.metrics))
         )
         run_id = html.escape(run.run_id[:12])
-        status = "failed" if run.other.get("status") == "failed" else "success"
+        status = _get_run_status(run)
         rows.append(
             "<tr>"
             f"<td>{index}</td>"
@@ -257,10 +269,7 @@ def _render_trace_html(trace: Trace) -> str:
 
     def render_node(node: Trace) -> str:
         run = node.run
-        status = (
-            "failed" if run.other.get("status") == "failed" else "success"
-        )
-
+        status = _get_run_status(run)
         failure_html = ""
 
         if status == "failed":
@@ -316,9 +325,7 @@ def _format_trace_terminal(trace: Trace) -> str:
     def add_run(node: Trace, depth: int) -> None:
         run = node.run
         indent = "  " * depth
-        status = (
-            "failed" if run.other.get("status") == "failed" else "success"
-        )
+        status = _get_run_status(run)
 
         lines.append(
             f"{indent}- {run.function} "
@@ -358,12 +365,27 @@ def _format_terminal(
         metrics = _prepare_display_value(result.metrics)
         artifacts = _prepare_display_value(result.artifacts)
         other = _prepare_display_value(result.other)
+        stream_info = result.capture_info.get("stream", {})
+        capture_info_data = {
+            key: value
+            for key, value in result.capture_info.items()
+            if key != "stream"
+        }
+
+        stream_display = ""
+
+        if stream_info:
+            stream_display = (
+                "\n\nStream:\n"
+                f"{_format_value(_prepare_display_value(stream_info))}"
+            )
+
         capture_info = ""
 
-        if result.capture_info:
+        if capture_info_data:
             capture_info = (
                 "\n\nCapture Information:\n"
-                f"{_format_value(_prepare_display_value(result.capture_info))}"
+                f"{_format_value(_prepare_display_value(capture_info_data))}"
             )
 
         return (
@@ -372,6 +394,7 @@ def _format_terminal(
             f"Metrics:\n{_format_value(metrics)}\n\n"
             f"Artifacts:\n{_format_value(artifacts)}\n\n"
             f"Other outputs:\n{_format_value(other)}"
+            f"{stream_display}"
             f"{capture_info}"
         )
 
