@@ -2,7 +2,7 @@
 
 All notable changes to maarg are documented here.
 
-## [0.5.1] — Unreleased
+## [0.5.1] — 2026-12-14
 
 ### Added
 
