@@ -101,9 +101,15 @@ Every run records its execution duration, giving you a simple way to understand 
 
 Track asynchronous functions with `@track`, including execution duration, results, and exceptions.
 
+### 🌊 Generator & Streaming Tracking
+
+Track synchronous and asynchronous generator functions with `@track`. maarg captures stream metadata, including chunk counts, total bytes, execution status, and a bounded preview, while preserving normal generator behavior.
+
 ### 🔗 Parent-Child Execution Tracking
 
 Automatically capture relationships between nested tracked functions.
+
+Nested tracked executions can be inspected as a complete hierarchy using `get_trace()`, which returns a `Trace` object containing the parent run and its descendants.
 
 ### ⚙️ Configurable Capture
 
@@ -454,6 +460,8 @@ By default, tracking and capture failures produce warnings rather than interrupt
 - Local SQLite storage and pluggable storage backends
 - Querying, filtering, comparing, and ranking runs
 - Synchronous and asynchronous function tracking
+- Synchronous and asynchronous generator tracking with stream metadata
+- Parent-child trace inspection
 
 ### What `maarg` Does Not Provide
 
