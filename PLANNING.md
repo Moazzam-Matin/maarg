@@ -3,11 +3,11 @@
   <img src="https://raw.githubusercontent.com/Moazzam-Matin/maarg/main/docs/assets/maarg_icon.svg" alt="maarg logo" width="120">
 </p>
 
-# maarg — Project Planning
+# Project Planning
 
-**Last Updated:** December 9, 2026  
-**Current Version:** 0.5.0  
-**Next Planned Release:** 0.5.1
+**Last Updated:** December 15, 2026
+**Current Version:** 0.5.1
+**Next Planned Release:** To be determined
 
 ---
 
@@ -30,7 +30,7 @@ The long-term goal is to help developers understand, inspect, compare, evaluate,
 
 ## 2. Current Project Status
 
-|--**Current release: v0.5.0**--|
+![Current Release](https://img.shields.io/badge/current%20release-v0.5.1-brightgreen)
 
 maarg provides lightweight experiment tracking and AI application execution capture through a Python-native API.
 
@@ -40,23 +40,29 @@ Current capabilities include:
 - Tracking of synchronous and asynchronous functions.
 - Automatic parent-child execution tracking for nested functions.
 - Parent-child relationships preserved through `parent_run_id`.
+- Reconstruction of nested execution hierarchies through `get_trace()`.
 - SQLite-based local storage with schema migration support.
 - SQLite Write-Ahead Logging (WAL) and connection timeouts for improved reliability.
 - Run retrieval and filtering.
 - Best-run selection and top-N utilities.
 - Run comparison.
 - Result presentation through `display()`.
+- Hierarchical trace visualization.
 - Terminal and Jupyter-friendly representations.
 - JSON and CSV exports.
 - Structured output capture.
 - Internal custom serialization infrastructure.
+- Synchronous and asynchronous generator tracking.
+- Streaming metadata capture, including chunk counts, total bytes yielded, and bounded previews.
+- Preservation of partial stream metadata when execution fails or a generator closes early.
+- Capture diagnostics explaining why certain inputs or outputs were omitted.
 - Failure-safe tracking and configurable capture behaviour.
 
 The package has an established test suite, GitHub Actions CI workflow, and automated release publishing.
 
 **Core tagline:** Track Experiments with Zero Boilerplate.
 
-The original experiment-tracking functionality remains the foundation of the project. The execution-capture capabilities introduced in v0.5.0 extend that foundation towards AI observability and regression testing.
+The original experiment-tracking functionality remains the foundation of the project. The execution-capture capabilities introduced in v0.5.0 and expanded in v0.5.1 extend that foundation towards AI observability and regression testing.
 
 ## 3. Release History
 
@@ -68,9 +74,10 @@ The original experiment-tracking functionality remains the foundation of the pro
 | v0.4.2 | Documentation and release automation improvements | Released |
 | v0.4.3 | Result presentation and data export | Released |
 | v0.5.0 | AI execution capture, asynchronous tracking, and parent-child execution tracking | Released |
-| v0.6.0 | General-purpose tracking and extensibility improvements | Planned |
+| v0.5.1 | Nested trace inspection, streaming and async generator tracking, and capture diagnostics | Released |
+| v0.6.0 | General-purpose tracking, extensibility, and local UI introduction | Planned |
 
-**Next planned release:** v0.5.1 — AI Observability Improvements
+**Next planned release:** To be determined.
 
 All previously released functionality should remain supported unless a deliberate compatibility decision is made.
 
@@ -86,21 +93,28 @@ maarg currently uses the following architectural foundations:
 
 2. **Serializer registry — Done**
    - Internal serialization infrastructure is available.
-   - A public custom serializer registration API remains planned.
+   - A public custom serializer registration API remains a possible future extension.
 
 3. **Execution capture and parent-child tracking — Implemented**
    - Synchronous and asynchronous function tracking.
    - Automatic parent-child relationships for nested executions.
    - Parent execution identifiers stored through `parent_run_id`.
    - SQLite schema migration for existing databases.
+   - Reconstruction of execution hierarchies through `get_trace()`.
 
-4. **Capture hooks and callbacks — Not implemented**
+4. **Generator and streaming capture — Implemented**
+   - Synchronous and asynchronous generator tracking.
+   - Streaming metadata capture, including chunk counts, yielded bytes, and bounded previews.
+   - Preservation of partial metadata when streams fail or close early.
+   - Support for generator lifecycle operations.
+
+5. **Capture hooks and callbacks — Not implemented**
    - Potential extension points for more flexible tracking.
-   - Planned as a general-purpose improvement for v0.6.0 unless a specific capability is required earlier.
+   - No release commitment has been made for this capability.
 
 ### Future architectural direction
 
-The architecture will evolve to support AI application execution capture.
+The architecture will continue to evolve to support AI application execution capture while preserving maarg's lightweight, local-first approach.
 
 The execution model should support:
 
@@ -202,107 +216,34 @@ The broader product direction remains:
 
 v0.5.0 delivered the initial capture foundation. Subsequent releases will build upon it incrementally.
 
-## 7. v0.5.1 Roadmap — AI Observability Improvements
+## 7. v0.5.1 — AI Observability Improvements
 
-![Planned](https://img.shields.io/badge/Status-Planned-blue?style=flat-square)
+![Released](https://img.shields.io/badge/Status-Released-brightgreen?style=flat-square)
 
 **Theme:** Execution Inspection and Capture Improvements.
 
-### Release objective
+v0.5.1 built upon the execution-capture foundation introduced in v0.5.0.
 
-Build upon the execution-capture foundation introduced in v0.5.0.
+### Delivered capabilities
 
-Make AI application executions easier to inspect, understand, and debug while improving the reliability of captured inputs and outputs.
+- **Trace inspection:** Introduced `get_trace()` to reconstruct nested execution hierarchies.
+- **Execution presentation:** Improved `display()` with hierarchical trace visualization and clearer execution details.
+- **Capture diagnostics:** Added `capture_info` to explain omitted inputs and outputs.
+- **Streaming support:** Added synchronous and asynchronous generator tracking.
+- **Partial stream capture:** Preserved stream metadata when generators fail or close early.
+- **Testing and documentation:** Expanded regression tests and documented the new capabilities.
 
-The release will focus on completing important parts of the execution-inspection experience without introducing unnecessary infrastructure or compromising maarg's lightweight design.
-
-### P0 — Trace Inspection
-
-Make it possible to inspect an entire execution and its nested operations as a hierarchical trace.
-
-Key objectives:
-
-- Introduce `get_trace(run_id)` to retrieve an execution and its descendants.
-- Represent parent-child relationships clearly.
-- Make nested execution information easy to navigate.
-- Preserve the existing flat-list behaviour of `get_runs()`.
-- Support inspection of individual executions and complete execution trees.
-
-### P1 — Improved Execution Presentation
-
-Improve `display()` to make AI executions and failed runs easier to understand.
-
-Key objectives:
-
-- Present string outputs captured as `other` values.
-- Surface execution status prominently.
-- Display error types and relevant error messages.
-- Improve the presentation of failed executions.
-- Present execution information consistently across terminal and Jupyter environments.
-
-### P2 — Oversized Input and Output Handling
-
-Improve how maarg handles inputs and outputs that exceed the current capture-size limit.
-
-Key objectives:
-
-- Avoid silently losing oversized input and output values.
-- Provide a clear indication when captured content is incomplete.
-- Explore configurable truncation behaviour.
-- Evaluate optional artifact storage for preserving complete values.
-- Keep capture overhead and storage usage under control.
-
-The handling policy should be explicit and predictable, with sensible defaults.
-
-### P3 — Streaming and Async-Generator Support
-
-Extend execution capture to accommodate streaming operations and asynchronous generators.
-
-Key objectives:
-
-- Support tracking functions that produce generator-based outputs.
-- Support asynchronous generators.
-- Define how yielded values and final outputs are captured.
-- Preserve execution duration and exception information.
-- Handle partially completed executions and failures safely.
-- Maintain compatibility with existing synchronous and asynchronous function tracking.
-
-Streaming support should remain framework-independent rather than being tied to a particular LLM provider.
-
-### P4 — Testing and Documentation
-
-Ensure the new capabilities are reliable and straightforward to use.
-
-Key objectives:
-
-- Add regression tests for trace inspection.
-- Test execution presentation for successful and failed runs.
-- Test oversized input and output handling.
-- Test streaming and asynchronous generator behaviour.
-- Document the new APIs and capture behaviour.
-- Provide practical examples for inspecting nested AI application executions.
-
-### Release scope
-
-The intended development workflow is:
-
-| Stage | Objective |
-| --- | --- |
-| Capture | Improve reliability and support streaming execution. |
-| Inspect | Navigate complete execution traces. |
-| Present | Understand outputs, failures, and execution details. |
-
-The release should preserve existing public API behaviour wherever possible and remain backward-compatible with existing tracking workflows.
+The release maintained maarg's lightweight, framework-independent approach and backward compatibility with existing tracking workflows.
 
 ## 8. v0.6.0 Roadmap — General-Purpose Tracking and Extensibility
 
 **Theme:** General-purpose improvements previously planned before the AI direction pivot.
 
-The earlier v0.5.0 roadmap contained several improvements to maarg's general-purpose experiment-tracking capabilities.
+The earlier roadmap contained several improvements to maarg's general-purpose experiment-tracking capabilities.
 
-These features are not being abandoned. They are moved into v0.6.0 so that v0.5.0 can remain exclusively focused on AI.
+These features are not being abandoned. They have been retained in the v0.6.0 roadmap alongside the project's continued development towards AI observability.
 
-The exact scope and priorities can be refined as v0.5.0 develops.
+The exact scope and priorities will be refined based on lessons from v0.5.1, practical development needs, and user feedback.
 
 ### A. Public Custom Serializer API
 
@@ -400,9 +341,9 @@ The following are continuous quality responsibilities rather than standalone rel
 
 ### v0.6.0 scope
 
-v0.6.0 is intended to recover and develop the general-purpose improvements from the roadmap that existed before the AI pivot.
+v0.6.0 retains the general-purpose tracking and extensibility improvements identified before the AI direction pivot.
 
-The exact implementation order will be determined after v0.5.0, based on what we learn while developing the AI capabilities and the practical value of each feature.
+The exact implementation order, priorities, and release scope will be determined when planning the release, based on practical requirements, development experience, and the value of each feature.
 
 ## 9. Non-goals
 
@@ -467,28 +408,25 @@ The following decisions guide the project's direction and development.
 
 | Decision | Rationale |
 | --- | --- |
-| Pivot maarg towards AI Observability and Regression Testing | Establish a clear product direction and solve a meaningful AI development problem. |
-| Keep v0.5.0 focused on AI execution capture | Establish the execution-capture foundation without mixing in unrelated general-purpose enhancements. |
-| Preserve the pre-pivot general-purpose roadmap in v0.6.0 | Retain earlier plans while allowing v0.5.1 to continue the AI development direction. |
-| Build for AI development and testing before production observability | Establish a useful core workflow before expanding into production monitoring. |
-| Preserve existing tracking functionality | Build on the work delivered in v0.1–v0.4.3 rather than replacing it. |
+| Pivot maarg towards AI Observability and Regression Testing | Establish a clear product direction while building on its experiment-tracking foundation. |
+| Preserve existing tracking functionality | Build on the work delivered in v0.1–v0.5.1 rather than replacing it. |
 | Support standalone and parent-child executions | Allow both simple function tracking and larger AI application execution capture. |
 | Prefer automatic nesting with explicit developer control | Minimize instrumentation while preserving developer freedom. |
 | Support synchronous and asynchronous execution | Accommodate common Python application patterns. |
 | Keep maarg framework-independent | Avoid locking the core package to a particular AI framework. |
 | Keep the core lightweight and local-first | Preserve the original product philosophy. |
-| Make v0.5.1 the next planned release | Continue improving the AI execution-capture and inspection experience introduced in v0.5.0. |
-| Prioritize trace inspection and execution presentation | Make captured executions and their failures easier to understand and debug. |
-| Prevent silent loss of oversized inputs and outputs | Ensure developers understand when captured data is truncated or stored separately. |
-| Treat streaming and async-generator support as a separate design concern | Handle execution lifecycle, partial outputs, and errors without compromising existing tracking behaviour. |
-| Preserve the existing `get_runs()` behaviour | Introduce trace-tree inspection additively rather than changing the existing flat run-retrieval contract. |
+| Prioritize execution inspection and trace visibility | Make captured executions and their failures easier to understand and debug. |
+| Preserve the existing `get_runs()` behaviour | Keep trace-tree inspection additive rather than changing the flat run-retrieval contract. |
+| Support streaming and async-generator tracking | Capture streaming execution lifecycle, partial outputs, and failures. |
+| Make capture limitations visible | Help developers understand when inputs or outputs are omitted or incompletely captured. |
 | Defer CLI development | Revisit when there is demonstrated demand. |
 | Give step-wise logging a dedicated design | Avoid introducing an API without understanding its use cases and storage implications. |
-| Make free-form tags a first-class field | Provide a clear and queryable way to organize runs. Planned for v0.6.0. |
-| Defer the public custom serializer API | Preserve the existing internal infrastructure while prioritizing the AI development direction. Planned for v0.6.0 unless needed earlier. |
+| Defer the public custom serializer API | Preserve the existing internal infrastructure while evaluating the need for public extensibility. |
 | Keep the dashboard optional | Preserve independence between the core package and UI functionality. |
-| Continue Dashboard work on `feature/ui-foundation` | Keep the existing integration work available for future development. |
-| Defer XML export | Keep the AI development roadmap focused. Planned for v0.6.0. |
+| Continue exploring the local dashboard | Build on the existing `feature/ui-foundation` work while retaining the local-first philosophy. |
+| Defer XML export | Keep development focused on capabilities with clearer immediate value. |
+| Retain the general-purpose tracking and extensibility roadmap for v0.6.0 | Preserve previously identified improvements without committing to v0.6.0 as the immediate next release. |
+| Evaluate future features incrementally | Let implementation experience and user needs determine priorities and release scope. |
 
 These decisions may be refined as implementation reveals practical requirements. Changes should be recorded here rather than treating early assumptions as permanent technical constraints.
 
@@ -572,7 +510,7 @@ These decisions may be refined as implementation reveals practical requirements.
 
 ---
 
-- **Last Updated:** December 9, 2026
-- **Current release:** v0.5.0
-- **Next planned release:** v0.5.1 — AI Observability Improvements
-- **Following planned release:** v0.6.0 — General-Purpose Tracking and Extensibility Improvements
+- **Last Updated:** December 15, 2026
+- **Current release:** v0.5.1
+- **Next planned release:** Not Determined
+- **Retained roadmap:** v0.6.0 — General-Purpose Tracking, Extensibility, and Local UI Introduction
