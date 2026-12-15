@@ -5,9 +5,9 @@
 
 # Project Planning
 
-**Last Updated:** December 15, 2026
-**Current Version:** 0.5.1
-**Next Planned Release:** To be determined
+- **Last Updated:** December 15, 2026
+- **Current Version:** 0.5.1
+- **Next Planned Release:** 0.6.0
 
 ---
 
@@ -77,9 +77,24 @@ The original experiment-tracking functionality remains the foundation of the pro
 | v0.5.1 | Nested trace inspection, streaming and async generator tracking, and capture diagnostics | Released |
 | v0.6.0 | General-purpose tracking, extensibility, and local UI introduction | Planned |
 
-**Next planned release:** To be determined.
+### v0.6.0 — Planned
 
-All previously released functionality should remain supported unless a deliberate compatibility decision is made.
+**Theme:** General-Purpose Tracking, Extensibility, and Local UI Introduction
+
+**Primary objectives:**
+
+- First-class optional execution tags.
+- Introduction of maarg's first optional local UI.
+- Initial run browsing, inspection, trace visualization, and comparison.
+
+**Additional candidates:**
+
+- Public custom serializer registration API.
+- Step-wise and imperative logging.
+- Capture hooks and callbacks.
+- Storage backend improvements.
+
+**Status:** Planned — final scope subject to refinement.
 
 ## 4. Architecture
 
@@ -134,6 +149,32 @@ The design must preserve the existing standalone tracking experience.
 The objective is to make it possible to understand an AI application's execution as a whole while retaining the ability to inspect individual operations.
 
 Implementation details will be decided incrementally during development rather than prematurely fixing the internal architecture.
+
+### Planned Architecture Extensions (v0.6.0)
+
+The following capabilities and candidates are being considered for v0.6.0. They are not yet implemented.
+
+#### **First-Class Execution Tags**
+
+- Add optional, user-defined tags to individual runs.
+- Store tags independently from structural parent-child relationships.
+- Support filtering and displaying runs by tags.
+- Tags must remain optional; existing tracking workflows must work unchanged.
+
+#### **Optional Local UI**
+
+- Introduce maarg's first local interface for browsing and inspecting recorded executions.
+- Reuse existing tracking, storage, querying, and trace-reconstruction foundations.
+- Provide run inspection, trace hierarchy, tag visibility, and basic run comparison.
+- Keep the UI optional and avoid introducing UI dependencies into maarg's core tracking functionality.
+
+#### **Extensibility**
+
+- Evaluate a public custom serializer registration API.
+- Explore step-wise and imperative logging for intermediate execution data.
+- Evaluate optional capture hooks and callbacks.
+
+These extensions must preserve maarg's zero-boilerplate design. Basic tracking through `@track` must not require additional setup, configuration, or instrumentation.
 
 ## 5. v0.4.3 — Result Presentation and Data Export
 
@@ -235,90 +276,133 @@ v0.5.1 built upon the execution-capture foundation introduced in v0.5.0.
 
 The release maintained maarg's lightweight, framework-independent approach and backward compatibility with existing tracking workflows.
 
-## 8. v0.6.0 Roadmap — General-Purpose Tracking and Extensibility
+## 8. v0.6.0 Roadmap — General-Purpose Tracking, Extensibility, and Local UI
 
-**Theme:** General-purpose improvements previously planned before the AI direction pivot.
+![Status: Planned](https://img.shields.io/badge/status-planned-blue)
 
-The earlier roadmap contained several improvements to maarg's general-purpose experiment-tracking capabilities.
+**Theme:** General-purpose tracking, developer extensibility, and the introduction of maarg's first local UI.
 
-These features are not being abandoned. They have been retained in the v0.6.0 roadmap alongside the project's continued development towards AI observability.
+### Release objective
 
-The exact scope and priorities will be refined based on lessons from v0.5.1, practical development needs, and user feedback.
+v0.6.0 aims to extend maarg's general-purpose tracking capabilities while introducing an optional local interface for inspecting and working with recorded executions.
 
-### A. Public Custom Serializer API
+The release will build on the existing tracking, storage, querying, and trace-reconstruction foundations.
 
-Expose the existing serializer registration infrastructure through a public API.
+The development must preserve maarg's core philosophy:
 
-Potential objectives:
+- Lightweight and Python-native.
+- Local-first by default.
+- Framework-independent.
+- Minimal instrumentation.
+- Backward compatibility wherever practical.
+- Optional functionality without unnecessary dependencies.
 
-- Public `register_serializer()` function.
-- Export the function through the package's public interface.
-- Allow developers to register custom serializers.
-- Support complex artifacts that are not adequately represented by the default serialization behaviour.
-- Preserve optional usage and lightweight defaults.
+### Zero-Boilerplate Design Constraint
 
-The design should avoid automatically serializing large objects or introducing unnecessary overhead.
+Zero boilerplate remains a core, non-negotiable principle of maarg.
 
-### B. Step-wise and Imperative Logging
+Every new capability introduced in v0.6.0 must be optional and must not add setup or instrumentation requirements to existing basic tracking workflows.
 
-Explore a dedicated API for logging values during a function's execution.
+In practice:
 
-Potential use cases:
+- Basic tracking must continue to work by simply applying `@track` to a function.
+- Advanced capabilities must not require users to configure infrastructure, schemas, or additional services just to use basic tracking.
+- Optional features must integrate with the existing tracking and storage foundations wherever practical.
+- If a feature introduces unnecessary complexity or compromises the zero-boilerplate experience, its API must be redesigned or the feature deferred.
+
+### A. First-Class Execution Tags
+
+Introduce explicit, user-defined tags as a first-class property of individual runs.
+
+**Objectives:**
+
+- Add a dedicated `Run.tags` field.
+- Allow developers to attach multiple descriptive tags to executions.
+- Support tags such as `baseline`, `production`, `ablation`, `retry`, and `fallback`.
+- Support filtering and organizing runs by tags.
+- Display tags in execution and trace representations.
+- Make tags available to the local dashboard.
+
+**Design principles:**
+
+- Tags belong to individual executions.
+- Tags are supplied explicitly by developers.
+- Tags are separate from structural execution relationships such as `parent_run_id`.
+- maarg must not attempt to automatically infer retries, fallbacks, or other execution semantics.
+- Existing tracking calls should continue working without requiring tags.
+
+Structured relationships such as `retry_of` or `fallback_of` are deferred until practical use cases demonstrate that tags alone are insufficient.
+
+### B. Optional Local UI
+
+Introduce maarg's first local dashboard for inspecting recorded executions.
+
+The dashboard should reuse the existing tracking and storage foundations rather than introduce a separate tracking mechanism.
+
+**Initial objectives:**
+
+- Browse recorded runs and experiments.
+- Inspect individual run details.
+- View inputs, outputs, metrics, artifacts, and capture diagnostics.
+- Inspect parent-child execution hierarchies.
+- View execution tags.
+- Compare selected runs.
+
+**Architectural requirements:**
+
+- The dashboard must remain optional.
+- The core package must not depend on UI libraries.
+- Existing Python APIs must remain usable independently of the dashboard.
+- SQLite remains the default local storage backend.
+- The dashboard should operate locally without requiring hosted infrastructure.
+- Existing work on `feature/ui-foundation` should be evaluated and reused where appropriate.
+
+The initial UI should prioritize useful inspection workflows over advanced analytics, charts, and unnecessary interface complexity.
+
+### C. Public Custom Serializer API
+
+Evaluate exposing the existing internal serializer registration infrastructure through a public API.
+
+**Potential objectives:**
+
+- Introduce a public `register_serializer()` function.
+- Export it through the package's public interface.
+- Allow developers to register serializers for custom Python objects.
+- Support artifacts that cannot be adequately represented by default serialization.
+
+The implementation must preserve optional usage and avoid automatically serializing large or complex objects.
+
+This capability remains a candidate until its API and practical requirements are established.
+
+### D. Step-Wise and Imperative Logging
+
+Explore a dedicated API for recording values during a function's execution.
+
+**Potential use cases:**
 
 - Logging metrics across training epochs.
 - Recording intermediate experiment results.
 - Capturing values generated during long-running operations.
-- Supporting workflows that do not fit naturally into a single function-level capture.
+- Supporting workflows that do not fit naturally into function-level capture.
 
-The API and storage implications require further design.
+The API, storage implications, and interaction with existing tracking behaviour require further design.
 
-### C. Free-form Execution Tags
+This capability remains a candidate for v0.6.0.
 
-Introduce first-class support for tags associated with runs.
+### E. Capture Hooks and Callbacks
 
-Potential objectives:
-
-- Add a `Run.tags` field.
-- Allow developers to attach free-form labels to runs.
-- Support filtering by tags.
-- Support grouping or organizing runs using tags.
-
-Tags should be a first-class concept rather than being hidden inside an arbitrary metadata field.
-
-### D. Capture Hooks and Callbacks
-
-Introduce optional hooks and callbacks for developers who need more control over tracking behaviour.
+Evaluate optional hooks and callbacks for developers who need greater control over tracking behaviour.
 
 Potential objectives:
 
 - Provide extension points around capture operations.
-- Allow custom behaviour at appropriate stages of tracking.
+- Allow custom behaviour at appropriate tracking stages.
 - Preserve the simplicity of the default tracking experience.
-- Avoid forcing callback configuration on ordinary users.
+- Avoid requiring callback configuration from ordinary users.
 
-### E. Optional Local Dashboard
+This capability remains a candidate pending a clear use case and API design.
 
-Continue exploring a local dashboard for inspecting and working with experiment data.
-
-An existing branch, `feature/ui-foundation`, has been opened for Dashboard integration.
-
-The dashboard should:
-
-- Remain optional.
-- Work with maarg's local-first philosophy.
-- Avoid making the core package dependent on UI libraries.
-- Reuse the existing tracking and storage foundations.
-- Provide a useful interface for inspecting and comparing runs.
-
-The dashboard should not distract from the core Python workflow or introduce unnecessary infrastructure.
-
-### F. XML Export
-
-Explore XML as an additional export format.
-
-The implementation should follow the existing export design and remain consistent with maarg's lightweight approach.
-
-### G. Storage Backend Improvements
+### F. Storage Backend Improvements
 
 Evaluate whether additional storage backend options are justified.
 
@@ -329,7 +413,13 @@ Potential objectives:
 - Improve extensibility without introducing unnecessary complexity.
 - Preserve SQLite as the straightforward local default unless there is a clear reason to change it.
 
-### Ongoing responsibilities
+### Deferred Work
+
+- **XML Export**
+
+XML export remains a possible future enhancement but is not a priority for v0.6.0.
+
+### Ongoing Responsibilities
 
 The following are continuous quality responsibilities rather than standalone release features:
 
@@ -338,12 +428,21 @@ The following are continuous quality responsibilities rather than standalone rel
 - Documentation maintenance.
 - Backward compatibility.
 - Performance and reliability improvements.
+- Supported Python version compatibility.
 
-### v0.6.0 scope
+### v0.6.0 Release Scope
 
-v0.6.0 retains the general-purpose tracking and extensibility improvements identified before the AI direction pivot.
+The primary objectives are:
 
-The exact implementation order, priorities, and release scope will be determined when planning the release, based on practical requirements, development experience, and the value of each feature.
+1. First-class execution tags, including storage, filtering, and inspection.
+2. Introduction of maarg's first optional local UI.
+3. A useful initial dashboard workflow for browsing, inspecting, and comparing runs.
+
+Public custom serializers, step-wise logging, capture hooks, and additional storage capabilities will be evaluated as development progresses. They are not guaranteed release requirements.
+
+The implementation order and final release scope will be determined by practical requirements, architectural findings, testing, and user feedback.
+
+v0.6.0 is a planned milestone, not a commitment to release every feature listed in this roadmap.
 
 ## 9. Non-goals
 
@@ -420,67 +519,89 @@ The following decisions guide the project's direction and development.
 | Support streaming and async-generator tracking | Capture streaming execution lifecycle, partial outputs, and failures. |
 | Make capture limitations visible | Help developers understand when inputs or outputs are omitted or incompletely captured. |
 | Defer CLI development | Revisit when there is demonstrated demand. |
-| Give step-wise logging a dedicated design | Avoid introducing an API without understanding its use cases and storage implications. |
-| Defer the public custom serializer API | Preserve the existing internal infrastructure while evaluating the need for public extensibility. |
+| Keep step-wise logging as a v0.6.0 candidate | Evaluate its use cases, API design, and storage implications before deciding whether it belongs in the release. |
+| Keep the public custom serializer API as a v0.6.0 candidate | Retain the existing internal infrastructure while evaluating the public API's design and practical requirements. |
 | Keep the dashboard optional | Preserve independence between the core package and UI functionality. |
-| Continue exploring the local dashboard | Build on the existing `feature/ui-foundation` work while retaining the local-first philosophy. |
+| Introduce the first optional local UI in v0.6.0 | Build on the existing `feature/ui-foundation` work, reusing maarg's tracking and storage foundations while keeping the UI optional. |
 | Defer XML export | Keep development focused on capabilities with clearer immediate value. |
-| Retain the general-purpose tracking and extensibility roadmap for v0.6.0 | Preserve previously identified improvements without committing to v0.6.0 as the immediate next release. |
+| Proceed with v0.6.0 as the next planned release | Deliver first-class execution tags and introduce the optional local UI, while allowing candidate features and final scope to be refined during development. |
 | Evaluate future features incrementally | Let implementation experience and user needs determine priorities and release scope. |
 
 These decisions may be refined as implementation reveals practical requirements. Changes should be recorded here rather than treating early assumptions as permanent technical constraints.
+
+### v0.6.0 Design Decisions
+
+1. **Zero Boilerplate:** Zero boilerplate remains a non-negotiable principle. New capabilities must not introduce additional setup or instrumentation requirements for basic tracking workflows.
+
+2. **Execution Tags:** Tags are optional, user-defined metadata attached to individual executions. They are distinct from structural parent-child relationships. maarg will not automatically infer retries, fallbacks, or other execution semantics.
+
+3. **Optional Local UI:** The local UI will be an optional interface built on existing tracking, storage, querying, and trace-reconstruction foundations. It must not introduce a separate tracking mechanism or make UI dependencies mandatory for core functionality.
+
+4. **Backward Compatibility:** Existing tracking workflows and public APIs should continue working wherever practical. New capabilities should extend existing functionality rather than unnecessarily replace it.
 
 ## 11. Release Checklist
 
 ### Pre-release
 
-- [ ] Confirm release scope.
-- [ ] Update version number.
-- [ ] Update changelog.
-- [ ] Update documentation.
-- [ ] Review public API changes.
-- [ ] Check backward compatibility.
-- [ ] Review dependencies.
+- Confirm release scope.
+- Update version number.
+- Update changelog.
+- Update documentation.
+- Review public API changes.
+- Check backward compatibility.
+- Review dependencies.
 
 ### Quality checks
 
-- [ ] Run the complete test suite.
-- [ ] Review test coverage.
-- [ ] Run Ruff checks.
-- [ ] Run Mypy checks.
-- [ ] Verify supported Python versions.
-- [ ] Check for unintended regressions.
+- Run the complete test suite.
+- Review test coverage.
+- Run Ruff checks.
+- Run Mypy checks.
+- Verify supported Python versions.
+- Check for unintended regressions.
 
 ### Build validation
 
-- [ ] Remove existing `build/` and `dist/` directories.
-- [ ] Build the package using `python -m build`.
-- [ ] Validate distributions using `twine check dist/*`.
-- [ ] Verify the generated wheel and source distribution.
+- Remove existing `build/` and `dist/` directories.
+- Build the package using `python -m build`.
+- Validate distributions using `twine check dist/*`.
+- Verify the generated wheel and source distribution.
 
 ### GitHub release
 
-- [ ] Merge the release changes.
-- [ ] Create the version tag.
-- [ ] Publish the GitHub release.
-- [ ] Verify release assets and notes.
-- [ ] Verify release automation.
+- Merge the release changes.
+- Create the version tag.
+- Publish the GitHub release.
+- Verify release assets and notes.
+- Verify release automation.
 
 ### PyPI publication
 
-- [ ] Verify the publishing workflow.
-- [ ] Publish through the configured trusted publishing workflow.
-- [ ] Verify the package version on PyPI.
-- [ ] Check publication provenance and attestations where available.
-- [ ] Test installation from PyPI in a clean environment.
+- Verify the publishing workflow.
+- Publish through the configured trusted publishing workflow.
+- Verify the package version on PyPI.
+- Check publication provenance and attestations where available.
+- Test installation from PyPI in a clean environment.
 
 ### Post-release
 
-- [ ] Verify the installed package.
-- [ ] Review GitHub Actions results.
-- [ ] Review PyPI release information.
-- [ ] Perform a post-release health check.
-- [ ] Record any issues for the next development cycle.
+- Verify the installed package.
+- Review GitHub Actions results.
+- Review PyPI release information.
+- Perform a post-release health check.
+- Record any issues for the next development cycle.
+
+### v0.6.0 Release Considerations
+
+- [ ] Verify that basic `@track` usage remains zero-boilerplate.
+- [ ] Verify backward compatibility with existing tracking workflows.
+- [ ] Test execution tags across in-memory and persistent storage.
+- [ ] Verify that the local UI is optional and does not add mandatory core dependencies.
+- [ ] Verify that the UI uses existing maarg tracking and storage foundations.
+- [ ] Document new APIs and optional features.
+- [ ] Run the full test suite and quality checks.
+- [ ] Build and validate the distribution package.
+- [ ] Finalize the release scope and assign a release date.
 
 ## 12. Project Identity
 
@@ -512,5 +633,4 @@ These decisions may be refined as implementation reveals practical requirements.
 
 - **Last Updated:** December 15, 2026
 - **Current release:** v0.5.1
-- **Next planned release:** Not Determined
-- **Retained roadmap:** v0.6.0 — General-Purpose Tracking, Extensibility, and Local UI Introduction
+- **Next planned Release:** 0.6.0
