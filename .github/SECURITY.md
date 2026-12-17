@@ -9,7 +9,7 @@
 Security updates are provided for the latest released version of maarg.
 
 | Version | Supported |
-|---|---|
+| --- | --- |
 | Latest release | Yes |
 | Older releases | No |
 

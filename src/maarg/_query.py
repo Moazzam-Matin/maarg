@@ -24,12 +24,14 @@ def filter_runs(
     *,
     only_successful: bool = True,
     experiment: str | None = None,
+    tags: Sequence[str] | None = None,
     **inputs,
 ) -> list[Run]:
     """
-    Filter runs by success status, experiment, and/or exact input values.
+    Filter runs by success status, experiment, tags, and/or exact input values.
 
     `only_successful=True` (the default) excludes runs marked failed.
+    When `tags` is provided, a run must contain every requested tag.
     Any extra keyword arguments are treated as exact-match filters against
     a run's `inputs` dict, e.g. filter_runs(runs, learning_rate=0.01).
     """
@@ -38,6 +40,8 @@ def filter_runs(
         if only_successful and _is_failed(r):
             continue
         if experiment is not None and r.experiment != experiment:
+            continue
+        if tags and not set(tags).issubset(r.tags):
             continue
         if any(r.inputs.get(k) != v for k, v in inputs.items()):
             continue

@@ -2,6 +2,60 @@
 
 All notable changes to maarg are documented here.
 
+## [0.5.1] — 2026-12-14
+
+### Added
+
+- Added `get_trace()` to reconstruct and inspect parent-child execution hierarchies, including failed runs.
+- Added support for tracking synchronous generators and asynchronous generators with `@track`.
+- Added streaming execution metadata, including chunk count, total bytes, bounded previews, execution duration, and completion status.
+- Added capture information to identify inputs and outputs omitted because they exceed capture limits or cannot be safely captured.
+
+### Improved
+
+- Improved `display()` with hierarchical trace presentation in terminal and Jupyter environments.
+- Added execution status and streaming information to run and trace displays.
+- Improved oversized input and output handling by recording omission reasons instead of silently discarding values.
+- Preserved partial streaming metadata when generators fail or are explicitly closed early.
+
+### Documentation and Testing
+
+- Added documentation and practical examples for trace inspection, streaming, and asynchronous generators.
+- Added regression tests for trace reconstruction, execution presentation, oversized value handling, and streaming behaviour.
+
+## [0.5.0] — 2026-12-08
+
+### Added
+
+- Added support for tracking asynchronous functions with `@track`, including execution results, exceptions, and duration.
+- Added automatic parent-child execution tracking for nested synchronous and asynchronous functions.
+- Added `parent_run_id` to execution records to preserve parent-child relationships in storage.
+- Added SQLite schema migration to support existing databases with parent-child tracking.
+
+### Changed
+
+- Enabled SQLite Write-Ahead Logging (WAL) and connection timeouts to improve database reliability under concurrent access.
+- Resolved relative database paths to absolute paths and automatically created missing parent directories.
+- Increased the default maximum scalar capture size from 1,000 bytes to 32 KiB to accommodate prompt-sized strings and larger outputs.
+- Changed string-size checks to use UTF-8 byte length rather than Python object size.
+
+### Improved
+
+- Added cycle detection to prevent recursive collections from breaking output capture.
+- Made representation and custom serializer failures safer, preventing capture errors from unnecessarily interrupting application execution.
+- Improved capture failure handling to preserve application results and exceptions according to `strict` mode.
+- Added regression tests for asynchronous tracking, parent-child execution, SQLite reliability, capture safety, and prompt-sized strings.
+
+## [0.4.3] — 2026-12-05
+
+### Added
+
+- Added `display()` for presenting individual runs, collections of runs, and comparison results.
+- Added compact terminal representations and rich HTML representations for Jupyter environments.
+- Added `export_json()` to export individual runs and multiple runs while preserving nested data structures.
+- Added `export_csv()` to export individual runs and multiple runs, with nested fields serialized as JSON strings.
+- Added regression tests and documentation for result presentation and data export.
+
 ## [0.4.2] — 2026-11-14
 
 ### Changed

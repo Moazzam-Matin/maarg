@@ -1,10 +1,9 @@
 """
 SQLite implementation of the maarg storage backend.
 
-Stores each Run as one row in a `runs` table. Complex fields (inputs,
-metrics, artifacts, other) are stored as JSON-serialized text, since
+Stores each Run as one row in a `runs` table. Complex fields (inputs, metrics, 
+artifacts, other, capture_info) are stored as JSON-serialized text, since 
 SQLite has no native nested-object column type.
-
 Connections are opened fresh for each method call rather than held
 open for the lifetime of this object — simplest correct behavior for
 v1, since we're not yet designing for concurrent/multi-process access.
@@ -25,7 +24,7 @@ DEFAULT_DB_PATH = Path(".maarg") / "runs.db"
 # SELECT — avoids relying on "SELECT *" matching table order by accident.
 _COLUMNS = (
     "run_id", "function", "experiment", "timestamp", "duration_sec",
-    "inputs", "metrics", "artifacts", "other",
+    "inputs", "metrics", "artifacts", "other", "parent_run_id", "tags", "capture_info",
 )
 
 _CREATE_TABLE_SQL = """
@@ -38,7 +37,10 @@ CREATE TABLE IF NOT EXISTS runs (
     inputs TEXT NOT NULL,
     metrics TEXT NOT NULL,
     artifacts TEXT NOT NULL,
-    other TEXT NOT NULL
+    other TEXT NOT NULL,
+    parent_run_id TEXT,
+    tags TEXT NOT NULL DEFAULT '[]',
+    capture_info TEXT NOT NULL DEFAULT '{}'
 )
 """
 _CREATE_INDEX_SQL = (
@@ -63,17 +65,35 @@ class SQLiteStorage(StorageBackend):
     """SQLite-backed implementation of StorageBackend."""
 
     def __init__(self, db_path: str | Path = DEFAULT_DB_PATH):
-        self.db_path = Path(db_path)
+        self.db_path = Path(db_path).expanduser().resolve()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.db_path)
+        return sqlite3.connect(self.db_path, timeout=30)
 
     def _init_schema(self) -> None:
         conn = self._connect()
         try:
+            conn.execute("PRAGMA journal_mode=WAL")
             conn.execute(_CREATE_TABLE_SQL)
+            columns = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+            }
+
+            if "parent_run_id" not in columns:
+                conn.execute("ALTER TABLE runs ADD COLUMN parent_run_id TEXT")
+            if "capture_info" not in columns:
+                conn.execute(
+                    "ALTER TABLE runs "
+                    "ADD COLUMN capture_info TEXT NOT NULL DEFAULT '{}'"
+                )
+            if "tags" not in columns:
+                conn.execute(
+                    "ALTER TABLE runs "
+                    "ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'"
+                )
             for sql in _CREATE_INDEX_SQL:
                 conn.execute(sql)
             conn.commit()
@@ -94,12 +114,16 @@ class SQLiteStorage(StorageBackend):
             json.dumps(run.metrics),
             json.dumps(run.artifacts),
             json.dumps(run.other),
+            run.parent_run_id,
+            json.dumps(run.tags),
+            json.dumps(run.capture_info),
         )
 
     @staticmethod
     def _row_to_run(row: tuple) -> Run:
         (run_id, function, experiment, timestamp, duration_sec,
-         inputs_json, metrics_json, artifacts_json, other_json) = row
+         inputs_json, metrics_json, artifacts_json, other_json,
+         parent_run_id, tags_json, capture_info_json) = row
         return Run(
             run_id=run_id,
             function=function,
@@ -110,6 +134,9 @@ class SQLiteStorage(StorageBackend):
             metrics=json.loads(metrics_json),
             artifacts=json.loads(artifacts_json),
             other=json.loads(other_json),
+            parent_run_id=parent_run_id,
+            tags=tuple(json.loads(tags_json)) if tags_json else (),
+            capture_info=json.loads(capture_info_json) if capture_info_json else {},
         )
 
     # ── StorageBackend implementation ────────────────────────────────

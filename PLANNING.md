@@ -1,547 +1,802 @@
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Moazzam-Matin/maarg/main/docs/assets/maarg_icon.svg" alt="maarg logo" width="120">
 </p>
 
-# maarg — Project Planning
+# Project Planning
+
+- **Last Updated:** December 15, 2026
+- **Current Version:** 0.5.1
+- **Next Planned Release:** 0.6.0
+
+---
 
 ## 1. Project Vision
 
-A decorator that automatically captures a function's inputs, outputs, execution time, and failures and records them as structured experiment runs — no `log_param()`, no `log_metric()`, no boilerplate.
+maarg aims to make experiment tracking simple, lightweight, and accessible to Python developers.
 
-maarg is designed around zero-instrumentation tracking: users write normal Python functions and add `@track`. The library handles capture, classification, persistence, and failure tracking automatically, while remaining lightweight, local-first, and independent of any specific ML framework.
+The original goal was to provide experiment tracking without requiring developers to introduce complex infrastructure or add significant instrumentation to their code.
 
-### Who it's for
+As the project evolves, maarg is expanding towards AI observability and regression testing while preserving its original philosophy:
 
-1. Individual researchers and data scientists running many small experiments.
-2. Anyone re-running parameterized functions and comparing results — hyperparameter sweeps, algorithm benchmarking, backtests, and simulations.
-3. Small teams wanting lightweight experiment tracking without standing up server infrastructure.
+- Lightweight and Python-native.
+- Local-first by default.
+- Framework-independent.
+- Minimal instrumentation.
+- Failure-safe tracking.
+- Useful insights without unnecessary infrastructure.
 
-The broader goal is to make experiment tracking useful beyond machine learning, without compromising the simplicity of the core experience.
-
-### Core principles
-
-- **Zero boilerplate:** Normal Python functions should be trackable with minimal changes.
-- **Local-first:** SQLite is the default storage backend. No server or external service is required.
-- **Lightweight:** Avoid heavyweight dependencies and unnecessary infrastructure.
-- **Framework-independent:** maarg should work with ordinary Python workloads, not just ML frameworks.
-- **Failure-safe:** Tracking must never silently replace or mask the user's original exception.
-- **Extensible:** Users should be able to extend supported output types without modifying maarg's core code.
-
----
+The long-term goal is to help developers understand, inspect, compare, evaluate, and test the behaviour of their AI applications.
 
 ## 2. Current Project Status
 
-<badge color="success">v0.4.2 released</badge>
+![Current Release](https://img.shields.io/badge/current%20release-v0.5.1-brightgreen)
 
-**Current version:** `0.4.2`
+maarg provides lightweight experiment tracking and AI application execution capture through a Python-native API.
 
-**License:** Apache License 2.0
+Current capabilities include:
 
-**Package:** [PyPI — maarg](https://pypi.org/project/maarg/)
+- Function-level tracking through `@track`.
+- Tracking of synchronous and asynchronous functions.
+- Automatic parent-child execution tracking for nested functions.
+- Parent-child relationships preserved through `parent_run_id`.
+- Reconstruction of nested execution hierarchies through `get_trace()`.
+- SQLite-based local storage with schema migration support.
+- SQLite Write-Ahead Logging (WAL) and connection timeouts for improved reliability.
+- Run retrieval and filtering.
+- Best-run selection and top-N utilities.
+- Run comparison.
+- Result presentation through `display()`.
+- Hierarchical trace visualization.
+- Terminal and Jupyter-friendly representations.
+- JSON and CSV exports.
+- Structured output capture.
+- Internal custom serialization infrastructure.
+- Synchronous and asynchronous generator tracking.
+- Streaming metadata capture, including chunk counts, total bytes yielded, and bounded previews.
+- Preservation of partial stream metadata when execution fails or a generator closes early.
+- Capture diagnostics explaining why certain inputs or outputs were omitted.
+- Failure-safe tracking and configurable capture behaviour.
 
-**Repository:** [GitHub — Moazzam-Matin/maarg](https://github.com/Moazzam-Matin/maarg)
+The package has an established test suite, GitHub Actions CI workflow, and automated release publishing.
 
-**Tagline:** Track Experiments with Zero Boilerplate.
+**Core tagline:** Track Experiments with Zero Boilerplate.
 
-### Shipped capabilities
-
-- `@track` decorator with zero-configuration defaults.
-- Bare and parenthesized decorator usage.
-- Automatic input filtering based on actual type and size.
-- Automatic output classification and capture.
-- Structured dictionary and collection output capture.
-- Registered artifact-type serialization.
-- Execution-time tracking.
-- Failure tracking with exception information.
-- Failure-safe persistence and optional strict mode.
-- Artifact filename sanitization.
-- SQLite storage with indexes on commonly queried fields.
-- Storage backend interface.
-- Query API:
-  - `get_runs`
-  - `filter_runs`
-  - `compare`
-  - `top_n`
-  - `best_run`
-- Optional plotting support.
-- Public PyPI package and GitHub repository.
-- Automated release and PyPI publishing workflow.
-
-### Current architectural boundaries
-
-maarg is intentionally a lightweight experiment tracking library.
-
-It is not intended to become an experiment orchestration platform, a hosted tracking server, or a full ML lifecycle management system.
-
----
+The original experiment-tracking functionality remains the foundation of the project. The execution-capture capabilities introduced in v0.5.0 and expanded in v0.5.1 extend that foundation towards AI observability and regression testing.
 
 ## 3. Release History
 
-All published GitHub releases are listed below, in chronological order.
+| Version | Major focus | Status |
+| --- | --- | --- |
+| v0.3.0 | Core experiment tracking and tracking utilities | Released |
+| v0.4.0 | Structured output capture and tracking improvements | Released |
+| v0.4.1 | Reliability improvements and regression tests | Released |
+| v0.4.2 | Documentation and release automation improvements | Released |
+| v0.4.3 | Result presentation and data export | Released |
+| v0.5.0 | AI execution capture, asynchronous tracking, and parent-child execution tracking | Released |
+| v0.5.1 | Nested trace inspection, streaming and async generator tracking, and capture diagnostics | Released |
+| v0.6.0 | General-purpose tracking, extensibility, and local UI introduction | Planned |
 
-### v0.3.0 — Robust Capture
+### v0.6.0 — Planned
 
-**Released:** October 2, 2026
+**Theme:** General-Purpose Tracking, Extensibility, and Local UI Introduction
 
-- Added failure-safe tracking.
-- Introduced strict mode for successful-run persistence failures.
-- Added `MaargTrackingError` and `MaargTrackingWarning`.
-- Added artifact filename sanitization.
-- Added SQLite indexes on commonly queried fields.
-- Introduced the extensible serializer registry.
-- Ensured the original user exception is preserved when tracking fails.
+**Primary objectives:**
 
-### v0.3.1 — Packaging and Project Readiness
+- First-class optional execution tags.
+- Introduction of maarg's first optional local UI.
+- Initial run browsing, inspection, trace visualization, and comparison.
 
-**Released:** October 4, 2026
+**Additional candidates:**
 
-- Updated package metadata and release documentation.
-- Migrated the project license to Apache License 2.0.
-- Updated documentation and project branding.
-- Refined PyPI-facing package information.
-- Improved release readiness and project presentation.
+- Public custom serializer registration API.
+- Step-wise and imperative logging.
+- Capture hooks and callbacks.
+- Storage backend improvements.
 
-### v0.4.0 — Structured Output Capture
-
-**Released:** November 11, 2026
-
-- Added structured dictionary output capture.
-- Preserved nested dictionaries and lists.
-- Supported JSON-compatible values, including numeric values, booleans, strings, and `None`.
-- Preserved the original dictionary structure instead of flattening it.
-- Kept registered artifact types separate from structured metrics.
-- Improved numeric metric ranking in `top_n()` and `best_run()`.
-- Excluded boolean values from numeric metric ranking.
-- Added regression tests and documentation updates.
-
-### v0.4.1 — Dictionary Key Preservation
-
-**Released:** November 12, 2026
-
-- Fixed handling of dictionary outputs with non-string keys.
-- Prevented key changes during SQLite JSON serialization.
-- Added regression tests for non-string dictionary keys.
-- Added SQLite round-trip coverage for structured dictionary outputs.
-- Refined the presentation of community documentation.
-
-### v0.4.2 — Project Presentation and Release Automation
-
-**Released:** November 14, 2026
-
-- Added a direct Changelog link to project metadata.
-- Added branded Changelog and Discussions buttons to the README.
-- Updated button styling to match the maarg logo gradient.
-- Added GitHub Actions automation to update the Changelog button with the latest release version.
-- Added manual triggering support to the PyPI publishing workflow.
-
----
+**Status:** Planned — final scope subject to refinement.
 
 ## 4. Architecture
 
-The architecture is built around three important extension points.
+### Current architecture
 
-### 1. Storage backend interface — Done
+maarg currently uses the following architectural foundations:
 
-Defines where experiment runs are stored.
+1. **Storage backend interface — Done**
+   - SQLite is the current storage implementation.
+   - Storage responsibilities are separated from the public tracking API.
 
-- SQLite is the default local backend.
-- The interface keeps the core tracking logic independent of the storage implementation.
-- Additional backends can be considered when real demand appears.
+2. **Serializer registry — Done**
+   - Internal serialization infrastructure is available.
+   - A public custom serializer registration API remains a possible future extension.
 
-### 2. Serializer registry — Done
+3. **Execution capture and parent-child tracking — Implemented**
+   - Synchronous and asynchronous function tracking.
+   - Automatic parent-child relationships for nested executions.
+   - Parent execution identifiers stored through `parent_run_id`.
+   - SQLite schema migration for existing databases.
+   - Reconstruction of execution hierarchies through `get_trace()`.
 
-Defines how output types are recognized and captured.
+4. **Generator and streaming capture — Implemented**
+   - Synchronous and asynchronous generator tracking.
+   - Streaming metadata capture, including chunk counts, yielded bytes, and bounded previews.
+   - Preservation of partial metadata when streams fail or close early.
+   - Support for generator lifecycle operations.
 
-- Built-in output handling covers common Python values and structured collections.
-- Registered serializers support artifact-oriented output types.
-- The registry allows additional types to be supported without hardcoding every type into the capture implementation.
+5. **Capture hooks and callbacks — Not implemented**
+   - Potential extension points for more flexible tracking.
+   - No release commitment has been made for this capability.
 
-**Future consideration:** A public serializer registration API.
+### Future architectural direction
 
-### 3. Capture hooks and callbacks — Not implemented
+The architecture will continue to evolve to support AI application execution capture while preserving maarg's lightweight, local-first approach.
 
-Would allow users to react when a run completes.
+The execution model should support:
 
-Possible examples include notifications, webhooks, or integrations with external tools.
+- Standalone executions.
+- Parent and child executions.
+- A parent execution representing a larger AI application invocation.
+- Child executions representing individual operations within that invocation.
+- Optional parent-child relationships.
+- Automatic nesting where appropriate.
+- Explicit developer control over execution relationships.
+- Synchronous and asynchronous functions.
+- Nested synchronous and asynchronous execution.
+- Concurrent execution without accidental context mixing.
 
-There is no committed implementation timeline.
+The design must preserve the existing standalone tracking experience.
 
----
+The objective is to make it possible to understand an AI application's execution as a whole while retaining the ability to inspect individual operations.
 
-## 5. v0.4.3 Roadmap
+Implementation details will be decided incrementally during development rather than prematurely fixing the internal architecture.
 
-### Theme: Result Presentation and Data Portability
+### Planned Architecture Extensions (v0.6.0)
 
-The goal of v0.4.3 is to make experiment results easier to inspect, understand, and reuse outside maarg.
+The following capabilities and candidates are being considered for v0.6.0. They are not yet implemented.
 
-maarg should not only capture experiment results automatically, but also make those results accessible in formats that fit different analysis tools and workflows.
+#### **First-Class Execution Tags**
 
-### Priority 0 — Result Presentation
+- Add optional, user-defined tags to individual runs.
+- Store tags independently from structural parent-child relationships.
+- Support filtering and displaying runs by tags.
+- Tags must remain optional; existing tracking workflows must work unchanged.
 
-Improve the presentation of the existing query API:
+#### **Optional Local UI**
 
-- `compare()`
-- `top_n()`
-- `best_run()`
+- Introduce maarg's first local interface for browsing and inspecting recorded executions.
+- Reuse existing tracking, storage, querying, and trace-reconstruction foundations.
+- Provide run inspection, trace hierarchy, tag visibility, and basic run comparison.
+- Keep the UI optional and avoid introducing UI dependencies into maarg's core tracking functionality.
 
-Objectives:
+#### **Extensibility**
 
-- Readable terminal output.
-- HTML representation for Jupyter notebooks.
-- Preserve the underlying Python data and programmatic access.
-- Avoid mandatory heavyweight dependencies.
+- Evaluate a public custom serializer registration API.
+- Explore step-wise and imperative logging for intermediate execution data.
+- Evaluate optional capture hooks and callbacks.
 
-### Priority 1 — CSV Export
+These extensions must preserve maarg's zero-boilerplate design. Basic tracking through `@track` must not require additional setup, configuration, or instrumentation.
 
-Introduce CSV export functionality.
+## 5. v0.4.3 — Result Presentation and Data Export
 
-Objectives:
+![Released](https://img.shields.io/badge/Status-Released-brightgreen?style=flat-square)
 
-- Export individual runs and collections of runs.
-- Make experiment metrics and parameters accessible in spreadsheet applications.
-- Define predictable column names.
-- Establish consistent handling of missing and nested values.
-- Avoid silently discarding structured information.
+v0.4.3 improved how developers inspect and share experiment-tracking results.
 
-### Priority 2 — JSON Export
+### Result presentation
 
-Introduce JSON export functionality.
+- `display()` supports individual `Run` objects.
+- `display()` supports lists of runs.
+- `display()` supports comparison dictionaries.
+- Terminal-friendly `Run.__repr__`.
+- Jupyter HTML representation through `_repr_html_`.
+- HTML escaping for safe presentation.
+- Optional IPython integration.
 
-Objectives:
+### Data export
 
-- Preserve nested dictionaries and lists.
-- Include run identifiers, parameters, metrics, timestamps, status, and other relevant metadata.
-- Support individual-run and multiple-run exports.
-- Produce predictable, reusable JSON structures.
+- `export_json()` for JSON export.
+- `export_csv()` for CSV export.
 
-### Priority 3 — XML Export
+### Release validation
 
-Introduce XML export functionality.
+- Test suite passed: 144 tests.
+- Ruff checks passed.
+- Mypy checks passed.
+- Package build completed.
+- Twine validation passed.
+- GitHub release published.
+- PyPI publication workflow completed successfully.
 
-Objectives:
+These capabilities form part of the foundation for inspecting AI executions in future releases.
 
-- Represent run information, parameters, metrics, and structured outputs.
-- Preserve nested structures.
-- Define a consistent XML schema and naming convention.
-- Produce valid, well-formed XML.
-- Avoid unnecessary dependencies.
+## 6. v0.5.0 — AI Execution Capture
 
-### Priority 4 — Export API Design
+![Released](https://img.shields.io/badge/Status-Released-brightgreen?style=flat-square)
 
-Evaluate a consistent public API for exporting experiment results.
+**Release date:** December 8, 2026
 
-Potential functions:
+**Theme:** AI Observability Foundation.
 
-- `export_csv()`
-- `export_json()`
-- `export_xml()`
+**Product direction:** A lightweight, Python-native toolkit for developing and testing reliable AI applications.
+
+### Release objective
+
+Establish the execution-capture foundation needed to understand how AI applications behave.
+
+The release focused on extending maarg's existing function-level tracking to support asynchronous execution and nested application workflows, while preserving its lightweight and framework-independent design.
+
+### Delivered capabilities
+
+- Tracking of synchronous and asynchronous functions through `@track`.
+- Capture of execution results, exceptions, and duration.
+- Automatic parent-child execution tracking for nested synchronous and asynchronous functions.
+- Storage of parent-child relationships through `parent_run_id`.
+- SQLite schema migration to support existing databases.
+- Improved database reliability through Write-Ahead Logging (WAL) and connection timeouts.
+- Increased default scalar capture size to 32 KiB.
+- Improved capture safety, including cycle detection and safer serialization and representation failures.
+- Regression tests covering asynchronous tracking, nested executions, database reliability, and capture behaviour.
+
+### Release outcome
+
+v0.5.0 established the foundation for capturing AI application executions and representing their nested execution relationships.
+
+The release did not complete the broader AI observability and regression-testing workflow. Further improvements to execution inspection, output handling, evaluation, and regression testing remain part of the project's future development.
+
+### Original development direction
+
+The broader product direction remains:
+
+| Stage | Objective |
+| --- | --- |
+| Capture | Record application executions and their relationships. |
+| Inspect | Understand individual executions and nested traces. |
+| Compare | Identify differences between executions. |
+| Evaluate | Record and compare evaluation results. |
+| Test | Detect meaningful regressions in application behaviour. |
+
+v0.5.0 delivered the initial capture foundation. Subsequent releases will build upon it incrementally.
+
+## 7. v0.5.1 — AI Observability Improvements
+
+![Released](https://img.shields.io/badge/Status-Released-brightgreen?style=flat-square)
+
+**Theme:** Execution Inspection and Capture Improvements.
+
+v0.5.1 built upon the execution-capture foundation introduced in v0.5.0.
+
+### Delivered capabilities
+
+- **Trace inspection:** Introduced `get_trace()` to reconstruct nested execution hierarchies.
+- **Execution presentation:** Improved `display()` with hierarchical trace visualization and clearer execution details.
+- **Capture diagnostics:** Added `capture_info` to explain omitted inputs and outputs.
+- **Streaming support:** Added synchronous and asynchronous generator tracking.
+- **Partial stream capture:** Preserved stream metadata when generators fail or close early.
+- **Testing and documentation:** Expanded regression tests and documented the new capabilities.
+
+The release maintained maarg's lightweight, framework-independent approach and backward compatibility with existing tracking workflows.
+
+## 8. v0.6.0 Roadmap — General-Purpose Tracking, Extensibility, and Local UI
+
+![Status: Planned](https://img.shields.io/badge/status-planned-blue)
+
+**Theme:** General-purpose tracking, developer extensibility, and the introduction of maarg's first local UI.
+
+### Release objective
+
+v0.6.0 aims to extend maarg's general-purpose tracking capabilities while introducing an optional local interface for inspecting and working with recorded executions.
+
+The release will build on the existing tracking, storage, querying, and trace-reconstruction foundations.
+
+The development must preserve maarg's core philosophy:
+
+- Lightweight and Python-native.
+- Local-first by default.
+- Framework-independent.
+- Minimal instrumentation.
+- Backward compatibility wherever practical.
+- Optional functionality without unnecessary dependencies.
+
+### Zero-Boilerplate Design Constraint
+
+Zero boilerplate remains a core, non-negotiable principle of maarg.
+
+Every new capability introduced in v0.6.0 must be optional and must not add setup or instrumentation requirements to existing basic tracking workflows.
+
+In practice:
+
+- Basic tracking must continue to work by simply applying `@track` to a function.
+- Advanced capabilities must not require users to configure infrastructure, schemas, or additional services just to use basic tracking.
+- Optional features must integrate with the existing tracking and storage foundations wherever practical.
+- If a feature introduces unnecessary complexity or compromises the zero-boilerplate experience, its API must be redesigned or the feature deferred.
+
+### A. First-Class Execution Tags
+
+Introduce explicit, user-defined tags as a first-class property of individual runs.
+
+**Objectives:**
+
+- Add a dedicated `Run.tags` field.
+- Allow developers to attach multiple descriptive tags to executions.
+- Support tags such as `baseline`, `production`, `ablation`, `retry`, and `fallback`.
+- Support filtering and organizing runs by tags.
+- Display tags in execution and trace representations.
+- Make tags available to the local dashboard.
+
+**Design principles:**
+
+- Tags belong to individual executions.
+- Tags are supplied explicitly by developers.
+- Tags are separate from structural execution relationships such as `parent_run_id`.
+- maarg must not attempt to automatically infer retries, fallbacks, or other execution semantics.
+- Existing tracking calls should continue working without requiring tags.
+
+Structured relationships such as `retry_of` or `fallback_of` are deferred until practical use cases demonstrate that tags alone are insufficient.
+
+### B. Optional Local UI
+
+Introduce maarg's first local dashboard for inspecting recorded executions.
+
+The dashboard should reuse the existing tracking and storage foundations rather than introduce a separate tracking mechanism.
+
+**Initial objectives:**
+
+- Browse recorded runs and experiments.
+- Inspect individual run details.
+- View inputs, outputs, metrics, artifacts, and capture diagnostics.
+- Inspect parent-child execution hierarchies.
+- View execution tags.
+- Compare selected runs.
+
+**Architectural requirements:**
+
+- The dashboard must remain optional.
+- The core package must not depend on UI libraries.
+- Existing Python APIs must remain usable independently of the dashboard.
+- SQLite remains the default local storage backend.
+- The dashboard should operate locally without requiring hosted infrastructure.
+- Existing work on `feature/ui-foundation` should be evaluated and reused where appropriate.
+
+The initial UI should prioritize useful inspection workflows over advanced analytics, charts, and unnecessary interface complexity.
+
+### C. Public Custom Serializer API
+
+Evaluate exposing the existing internal serializer registration infrastructure through a public API.
+
+**Potential objectives:**
+
+- Introduce a public `register_serializer()` function.
+- Export it through the package's public interface.
+- Allow developers to register serializers for custom Python objects.
+- Support artifacts that cannot be adequately represented by default serialization.
+
+The implementation must preserve optional usage and avoid automatically serializing large or complex objects.
+
+This capability remains a candidate until its API and practical requirements are established.
+
+### D. Step-Wise and Imperative Logging
+
+Explore a dedicated API for recording values during a function's execution.
+
+**Potential use cases:**
+
+- Logging metrics across training epochs.
+- Recording intermediate experiment results.
+- Capturing values generated during long-running operations.
+- Supporting workflows that do not fit naturally into function-level capture.
+
+The API, storage implications, and interaction with existing tracking behaviour require further design.
+
+This capability remains a candidate for v0.6.0.
+
+### E. Capture Hooks and Callbacks
+
+Evaluate optional hooks and callbacks for developers who need greater control over tracking behaviour.
+
+Potential objectives:
+
+- Provide extension points around capture operations.
+- Allow custom behaviour at appropriate tracking stages.
+- Preserve the simplicity of the default tracking experience.
+- Avoid requiring callback configuration from ordinary users.
+
+This capability remains a candidate pending a clear use case and API design.
+
+### F. Storage Backend Improvements
+
+Evaluate whether additional storage backend options are justified.
+
+Potential objectives:
+
+- Review the current storage abstraction.
+- Identify practical use cases for alternative backends.
+- Improve extensibility without introducing unnecessary complexity.
+- Preserve SQLite as the straightforward local default unless there is a clear reason to change it.
+
+### Deferred Work
+
+- **XML Export**
+
+XML export remains a possible future enhancement but is not a priority for v0.6.0.
+
+### Ongoing Responsibilities
+
+The following are continuous quality responsibilities rather than standalone release features:
+
+- Serialization reliability.
+- Test coverage and test quality.
+- Documentation maintenance.
+- Backward compatibility.
+- Performance and reliability improvements.
+- Supported Python version compatibility.
+
+### v0.6.0 Release Scope
+
+The primary objectives are:
+
+1. First-class execution tags, including storage, filtering, and inspection.
+2. Introduction of maarg's first optional local UI.
+3. A useful initial dashboard workflow for browsing, inspecting, and comparing runs.
+
+Public custom serializers, step-wise logging, capture hooks, and additional storage capabilities will be evaluated as development progresses. They are not guaranteed release requirements.
+
+The implementation order and final release scope will be determined by practical requirements, architectural findings, testing, and user feedback.
+
+v0.6.0 is a planned milestone, not a commitment to release every feature listed in this roadmap.
+
+## 9. Dashboard Architecture & UI Design
+
+![Status: Planned](https://img.shields.io/badge/status-planned-blue)
+
+The v0.6.0 release introduces a custom local web dashboard to provide visibility into tracked experiments, execution traces, and run comparisons.
+
+The dashboard replaces the initial Gradio implementation with a more customizable and maintainable frontend while preserving maarg's lightweight, local-first philosophy.
+
+### 9.1 Purpose & Design Goals
+
+The dashboard aims to make experiment tracking data easier to explore, understand, and compare.
+
+Design goals:
+
+- Provide an intuitive interface for exploring tracked experiments and runs.
+- Separate AI/RAG and traditional ML experiments into dedicated workspaces.
+- Make nested execution traces easy to navigate and inspect.
+- Support meaningful comparisons between experiment runs.
+- Maintain a clean, professional, developer-focused visual design.
+- Preserve local-first operation without requiring external services or accounts.
+- Keep the dashboard optional and independent of the core tracking functionality.
+
+### 9.2 Technology Stack
+
+| Layer | Technology | Rationale |
+| --- | --- | --- |
+| Backend | Python | Reuse maarg's existing Python functionality and ecosystem. |
+| API / Local Server | FastAPI | Provide a lightweight API layer and local web server that integrates with maarg's tracking, query, trace, and SQLite functionality. |
+| Frontend Framework | React | Build reusable, interactive components for experiment navigation, run tables, trace inspection, and comparisons. |
+| Frontend Language | TypeScript | Improve type safety and maintainability as the frontend grows. |
+| CSS Framework | Bootstrap 5 | Accelerate responsive layout development and provide consistent foundational styling. |
+| Custom Styling | CSS | Preserve control over maarg's visual identity and specialized UI components. |
+
+Technology decisions:
+
+- Replace Gradio because its design and implementation limitations restrict the level of customization and interactivity planned for the dashboard.
+- Package compiled frontend assets with the Python distribution so users do not need Node.js installed to run the dashboard.
+- Keep dashboard dependencies optional. The core maarg installation must remain lightweight and usable without the dashboard.
+- Reuse existing maarg APIs and storage functionality rather than duplicating tracking or query logic in the dashboard.
+
+### 9.3 Information Architecture
+
+The dashboard will organize experiments into dedicated workspaces:
+
+**Workspace Classification**:
+
+Each experiment will have an explicit workspace category:
+
+- `ai_rag` — AI applications, LLM workflows, RAG pipelines, and related evaluations.
+- `ml` — Traditional machine learning experiments, model training, and evaluation.
+
+Classification rules:
+
+- Workspace membership is determined at the experiment level, not by run tags.
+- All runs belonging to an experiment inherit its workspace classification.
+- Tags remain independent, free-form metadata used for filtering and searching within workspaces.
+- Experiments without a category appear as Uncategorized in the All Experiments view.
+- Tags must never automatically determine or change workspace membership.
+
+This separation keeps workspace filtering predictable. For example, an ML experiment may use an LLM, and a RAG pipeline may contain traditional ML components. Their workspace should still reflect the experiment's primary purpose.
+
+The implementation must first examine maarg's existing experiment representation and storage model before introducing any new experiment-level metadata.
+
+- **AI / RAG Experiments:** Explore runs associated with AI applications, RAG pipelines, evaluations, and related workflows.
+- **ML Experiments:** Explore runs associated with traditional machine learning experiments, model training, evaluation, and related workflows.
+- **All Experiments:** Provide a unified view across experiment categories.
+
+Each workspace will provide its own run summaries, filters, and runs table.
+
+Synchronous and asynchronous executions will appear together. Execution type will be treated as a run characteristic rather than a separate experiment category.
+
+### 9.4 Home Page — Runs & Experiments
+
+The home page will serve as the primary entry point for exploring experiment history.
+
+Planned elements:
+
+- Experiment workspace navigation.
+- Database connection and status indicator.
+- Summary cards for total, successful, and failed runs.
+- Searchable and filterable runs table.
+- Filtering by experiment, function, status, and tags.
+- Execution type indicators for synchronous and asynchronous runs.
+- Parent-child execution relationship indicators.
+- Pagination and sorting.
+
+The runs table should be the primary focus of the page rather than decorative dashboard charts.
+
+### 9.5 Trace & Run Inspector
+
+Selecting a run will open a detailed inspection view.
+
+**Execution Trace**:
+
+- Expandable nested execution tree.
+- Parent-child relationships.
+- Per-execution status and duration.
+- Execution tags displayed as compact badges.
+- Clear visual distinction between successful and failed executions.
+
+**Run Details**:
+
+Organize captured information into logical sections:
+
+- Inputs
+- Metrics
+- Artifacts
+- Other Outputs
+- Capture Information
+
+Sections should only appear when relevant information is available.
+
+Artifact rendering should support appropriate visual representations while retaining a safe fallback for unsupported artifact types.
+
+### 9.6 Experiment Comparison
+
+Allow users to select two or more runs for side-by-side comparison.
+
+The comparison view should support:
+
+- Input differences.
+- Metric comparisons.
+- Execution status.
+- Tags.
+- Relevant execution metadata.
+
+Differences should be presented in a structured and readable format rather than simply displaying raw serialized data.
+
+### 9.7 Visual Design System
+
+The dashboard should follow a clean, minimal, high-contrast developer-focused aesthetic.
 
 Design considerations:
 
-- Standalone functions versus methods on result objects.
-- Individual-run and multiple-run export behavior.
-- File paths and return values.
-- Consistent error handling.
-- Backward compatibility with existing query functions.
+- Consistent use of maarg branding and logo colors.
+- Clear typography and visual hierarchy.
+- Compact, readable tables.
+- Consistent spacing and component styling.
+- Distinct status indicators and tag badges.
+- Responsive layouts.
+- Light and dark themes.
 
-The exact API must be designed before implementation.
+Bootstrap 5 will provide the foundational styling, while custom CSS will define the dashboard's visual identity and specialized components.
 
-### Priority 5 — Tests and Documentation
+### 9.8 Packaging & Launch
 
-- Regression tests for all export formats.
-- Nested dictionary and collection handling.
-- Empty and multiple-run exports.
-- CSV column consistency.
-- JSON structure and round-trip validation.
-- XML well-formedness and structure validation.
-- Practical documentation and examples.
+- Provide the dashboard through an optional installation extra: `pip install "maarg[ui]"`.
+- Launch the dashboard using `maarg ui`.
+- Serve the interface locally by default.
+- Bind to `127.0.0.1` by default.
+- Use the configured local SQLite database.
+- Avoid mandatory external services, cloud accounts, or telemetry.
+- Ensure users without dashboard dependencies can continue using maarg's core functionality normally.
 
-### v0.4.3 Scope Principle
+### 9.9 Implementation Phases
 
-The release should improve result presentation and data portability without changing maarg's core tracking behavior.
+The dashboard will be developed incrementally:
 
-Keep the core lightweight, preserve backward compatibility, and avoid adding unrelated features.
+1. **Foundation:** Establish the FastAPI backend, frontend project structure, optional dependencies, packaging, and local launch command.
+2. **Runs & Experiments:** Implement workspace navigation, summary cards, searchable runs tables, and filtering.
+3. **Trace & Run Inspector:** Implement nested trace visualization and detailed run inspection.
+4. **Experiment Comparison:** Implement selection and side-by-side comparison of multiple runs.
+5. **Artifacts & Polish:** Improve artifact rendering, themes, responsive behavior, and overall user experience.
 
-## 6. v0.5.0 Roadmap
+Implementation should prioritize correctness, maintainability, and reuse of existing maarg functionality over introducing unnecessary complexity.
 
-### Theme: Output Reliability and Extensibility
+## 10. Non-goals
 
-The next development phase should build on the structured output support introduced in v0.4.0 and the key-preservation improvements in v0.4.1.
+The following boundaries guide maarg's development and help prevent unnecessary expansion of the project's scope.
 
-The focus is to make captured experiment results more useful and extensible without compromising the zero-boilerplate experience.
+### Production infrastructure
 
-### Priority 0 — Structured Evaluation Results
+The immediate development direction focuses on local AI application development, inspection, and testing.
 
-**Related issue:** [#6 — Improve tracking of structured evaluation results](https://github.com/Moazzam-Matin/maarg/issues/6)
+The following are not current objectives:
 
-Structured dictionaries can already be captured, but nested evaluation results are not necessarily available as individually queryable scalar metrics.
+- Hosted observability platform.
+- Distributed server infrastructure.
+- Production monitoring platform.
+- Authentication and governance systems.
+- Model registry.
 
-For example:
+Production AI observability remains a possible future direction rather than an immediate development objective.
 
-```python
-{
-    "precision_at_k": {
-        "5": 0.061,
-        "10": 0.058
-    },
-    "recall_at_k": {
-        "5": 0.025,
-        "10": 0.049
-    }
-}
-```
+### Full AI platform
 
-The goal is to investigate a lightweight and predictable way to expose selected nested numeric values as queryable metrics.
+maarg aims to provide lightweight execution tracking, inspection, and regression-testing capabilities. It is not intended to become a complete AI development platform.
 
-Areas to resolve:
+The project does not aim to:
 
-- How users select which nested values should become metrics.
-- How metric names should represent nested keys and cutoffs.
-- How multiple evaluation cutoffs should be handled.
-- How unsupported and non-numeric values should behave.
-- How to avoid silently recording unintended values.
-- How to preserve backward compatibility with existing structured output capture.
+- Replace dedicated AI evaluation platforms.
+- Build a complete AI evaluation ecosystem.
+- Provide built-in integrations for every AI framework.
+- Become a full AI orchestration platform.
 
-**Desired outcome:** Users should be able to query and compare important evaluation metrics without repeatedly extracting them manually.
+maarg should complement existing AI development tools rather than reproduce their entire functionality.
 
-### Priority 1 — Public Custom Serializer API
+### Unnecessary complexity
 
-The serializer registry currently has an internal registration mechanism.
+The project should preserve its lightweight, Python-native, and local-first philosophy.
 
-Evaluate exposing a supported public API, potentially:
+The following should be avoided unless there is a demonstrated need:
 
-```python
-import maarg
-
-maarg.register_serializer(...)
-```
-
-Potential use cases:
-
-- Pandas DataFrames.
-- Embeddings.
-- Custom diagnostic objects.
-- Additional plotting or visualization types.
-
-Design requirements:
-
-- Explicit opt-in registration.
-- A simple and documented interface.
-- No unnecessary default instrumentation.
-- No heavy plugin architecture.
-- Backward compatibility with existing serializers.
-
-The public API and its exact design must be evaluated before committing to implementation.
-
-### Priority 1 — Serialization Reliability
-
-Continue hardening serialization and retrieval.
-
-Areas to investigate:
-
-- Nested and mixed data structures.
-- Supported and unsupported values.
-- SQLite persistence and retrieval.
-- Round-trip consistency.
-- Regression coverage for previously fixed dictionary-key behavior.
-
-### Priority 2 — Tests and Documentation
-
-- Expand regression coverage for structured output handling.
-- Add tests for any new serializer registration API.
-- Document supported output types and limitations.
-- Add practical examples for structured evaluation results.
-- Keep examples focused on normal Python workflows.
-
-### v0.5.0 scope principle
-
-The priorities above describe the intended direction, not a promise that every proposed API or feature will ship.
-
-Implementation decisions should follow investigation and testing. Keep the release focused rather than expanding it into a collection of unrelated features.
-
----
-
-## 7. Future Roadmap
-
-These are ideas worth retaining for future evaluation. They are not committed to v0.5.0.
-
-### Run organization
-
-- First-class free-form run tags.
-- Better filtering and grouping of runs.
-- Additional comparison conveniences.
-
-Free-form tags are a known gap identified through dogfooding. They should be designed as a first-class `Run.tags` field rather than reusing the existing `other` field.
-
-### Query and analysis improvements
-
-- Multi-metric sorting in `top_n()` and `best_run()`.
-- More flexible comparison and filtering.
-- Additional analysis conveniences based on real user needs.
-
-### Tracking flexibility
-
-- Step-wise or imperative logging for workflows such as per-epoch metrics inside a loop.
-- Capture hooks and callbacks.
-- Additional serializer integrations.
-
-Step-wise logging requires a dedicated design discussion because it must not compromise maarg's zero-instrumentation identity.
-
-### Ecosystem and infrastructure
-
-- Additional storage backends.
-- CLI, if real user demand emerges.
-- Dashboard as a separate package.
-- Integrations with orchestration tools rather than competing with them.
-
-### Possible release direction
-
-| Release | Direction |
-| --- | --- |
-| v0.4.2 | Project presentation and release automation — shipped |
-| v0.4.3 | Result presentation and data export — planned |
-| v0.5.0 | Structured evaluation results and extensibility — planned |
-| v0.6.0 | Potential query, comparison, and analysis improvements |
-
-Future release themes are tentative and will be refined as the project evolves.
-
----
-
-## 8. Non-goals
-
-The following are intentionally outside the current product direction:
-
-- A built-in web dashboard.
-- A distributed or multi-machine tracking server.
-- Experiment orchestration.
-- Replacing tools such as Airflow, Optuna, or Ray.
-- Authentication, permissions, or governance systems.
-- A model registry.
 - Heavyweight background tracking.
-- A complex plugin framework.
+- Mandatory external infrastructure.
+- Complex plugin architecture without demonstrated demand.
+- Making the core package dependent on a dashboard or UI framework.
+- Unnecessary dependencies or instrumentation requirements.
 
-The goal is to remain a focused Python experiment tracking library.
+### Existing ecosystem replacement
 
----
+maarg is not intended to replace:
 
-## 9. Project Decisions
+- Airflow.
+- Optuna.
+- Ray.
+- Dedicated Python testing frameworks.
+- Dedicated model-serving or orchestration platforms.
 
-### CLI
+maarg should complement existing Python tools rather than attempt to reproduce their entire functionality.
 
-The CLI was deferred because maarg's users are already working in Python, where the query API is directly accessible.
+These boundaries may be reconsidered as the project matures, but expansion should be driven by demonstrated user needs and aligned with maarg's core philosophy.
 
-Revisit only if real user demand appears.
+## 11. Project Decisions
 
-### Step-wise logging
+The following decisions guide the project's direction and development.
 
-This requires a dedicated design discussion before implementation.
+| Decision | Rationale |
+| --- | --- |
+| Pivot maarg towards AI Observability and Regression Testing | Establish a clear product direction while building on its experiment-tracking foundation. |
+| Preserve existing tracking functionality | Build on the work delivered in v0.1–v0.5.1 rather than replacing it. |
+| Support standalone and parent-child executions | Allow both simple function tracking and larger AI application execution capture. |
+| Prefer automatic nesting with explicit developer control | Minimize instrumentation while preserving developer freedom. |
+| Support synchronous and asynchronous execution | Accommodate common Python application patterns. |
+| Keep maarg framework-independent | Avoid locking the core package to a particular AI framework. |
+| Keep the core lightweight and local-first | Preserve the original product philosophy. |
+| Prioritize execution inspection and trace visibility | Make captured executions and their failures easier to understand and debug. |
+| Preserve the existing `get_runs()` behaviour | Keep trace-tree inspection additive rather than changing the flat run-retrieval contract. |
+| Support streaming and async-generator tracking | Capture streaming execution lifecycle, partial outputs, and failures. |
+| Make capture limitations visible | Help developers understand when inputs or outputs are omitted or incompletely captured. |
+| Defer CLI development | Revisit when there is demonstrated demand. |
+| Keep step-wise logging as a v0.6.0 candidate | Evaluate its use cases, API design, and storage implications before deciding whether it belongs in the release. |
+| Keep the public custom serializer API as a v0.6.0 candidate | Retain the existing internal infrastructure while evaluating the public API's design and practical requirements. |
+| Keep the dashboard optional | Preserve independence between the core package and UI functionality. |
+| Introduce the first optional local UI in v0.6.0 | Build on the existing `feature/ui-foundation` work, reusing maarg's tracking and storage foundations while keeping the UI optional. |
+| Defer XML export | Keep development focused on capabilities with clearer immediate value. |
+| Proceed with v0.6.0 as the next planned release | Deliver first-class execution tags and introduce the optional local UI, while allowing candidate features and final scope to be refined during development. |
+| Evaluate future features incrementally | Let implementation experience and user needs determine priorities and release scope. |
 
-The solution must preserve the simplicity of the decorator-first experience.
+These decisions may be refined as implementation reveals practical requirements. Changes should be recorded here rather than treating early assumptions as permanent technical constraints.
 
-### Free-form tags
+### v0.6.0 Design Decisions
 
-A genuine gap has been identified. The design should introduce a first-class field rather than repurposing unrelated metadata.
+1. **Zero Boilerplate:** Zero boilerplate remains a non-negotiable principle. New capabilities must not introduce additional setup or instrumentation requirements for basic tracking workflows.
 
-### Domain and documentation hosting
+2. **Execution Tags:** Tags are optional, user-defined metadata attached to individual executions. They are distinct from structural parent-child relationships. maarg will not automatically infer retries, fallbacks, or other execution semantics.
 
-Potential domains such as `maarg.dev` or `maarg.io` may be checked later.
+3. **Optional Local UI:** The local UI will be an optional interface built on existing tracking, storage, querying, and trace-reconstruction foundations. It must not introduce a separate tracking mechanism or make UI dependencies mandatory for core functionality.
 
-This is low priority and does not block development.
+4. **Backward Compatibility:** Existing tracking workflows and public APIs should continue working wherever practical. New capabilities should extend existing functionality rather than unnecessarily replace it.
 
----
-
-## 10. Release Checklist
-
-Use this checklist for every release.
+## 12. Release Checklist
 
 ### Pre-release
 
-- Confirm release scope and completed issues.
-- Confirm the target version.
-- Update the version in `pyproject.toml`.
-- Update the version in `src/maarg/__init__.py`, if applicable.
-- Update `CHANGELOG.md`.
-- Update README release references and links.
-- Ensure the Changelog link uses the full GitHub URL so it works on PyPI:
-    `https://github.com/Moazzam-Matin/maarg/blob/main/CHANGELOG.md`
-- Review documentation and package metadata.
+- Confirm release scope.
+- Update version number.
+- Update changelog.
+- Update documentation.
+- Review public API changes.
+- Check backward compatibility.
+- Review dependencies.
 
 ### Quality checks
 
-- Run the full test suite.
+- Run the complete test suite.
+- Review test coverage.
 - Run Ruff checks.
-- Run mypy checks.
-- Run `git diff --check`.
-- Verify GitHub Actions CI across supported Python versions and operating systems.
-- Review any failing or skipped tests.
+- Run Mypy checks.
+- Verify supported Python versions.
+- Check for unintended regressions.
 
-### Build and validation
+### Build validation
 
-- Delete existing `build/` and `dist/` directories to prevent stale artifacts from being included.
-- Build distributions:
-
-  ```powershell
-  python -m build
-  ```
-
-- Validate distributions:
-
-  ```powershell
-  python -m twine check dist/*
-  ```
-
-- Inspect the generated wheel and source distribution.
-- Confirm the package version and included files are correct.
+- Remove existing `build/` and `dist/` directories.
+- Build the package using `python -m build`.
+- Validate distributions using `twine check dist/*`.
+- Verify the generated wheel and source distribution.
 
 ### GitHub release
 
-- Commit and push release changes.
-- Create an annotated version tag:
-
-  ```powershell
-  git tag -a vX.Y.Z -m "Release vX.Y.Z"
-  ```
-
-- Push the tag:
-
-  ```powershell
-  git push origin vX.Y.Z
-  ```
-
-- Create and publish the GitHub Release.
-- Verify the release notes and tag.
+- Merge the release changes.
+- Create the version tag.
+- Publish the GitHub release.
+- Verify release assets and notes.
+- Verify release automation.
 
 ### PyPI publication
 
-- Verify the PyPI publishing workflow succeeds.
-- If needed, use the manual `workflow_dispatch` trigger as a fallback.
-- Confirm the new version appears on PyPI.
-- Test installation using the published package.
-- Verify the README and project links render correctly on PyPI.
+- Verify the publishing workflow.
+- Publish through the configured trusted publishing workflow.
+- Verify the package version on PyPI.
+- Check publication provenance and attestations where available.
+- Test installation from PyPI in a clean environment.
 
 ### Post-release
 
-- Confirm package badges display correctly.
-- Confirm the automated Changelog button reflects the latest version.
-- Review GitHub Issues and Discussions.
-- Record the release and its key changes in this document.
-- Identify any deferred work for the next release.
+- Verify the installed package.
+- Review GitHub Actions results.
+- Review PyPI release information.
+- Perform a post-release health check.
+- Record any issues for the next development cycle.
+
+### v0.6.0 Release Considerations
+
+- [ ] Verify that basic `@track` usage remains zero-boilerplate.
+- [ ] Verify backward compatibility with existing tracking workflows.
+- [ ] Test execution tags across in-memory and persistent storage.
+- [ ] Verify that the local UI is optional and does not add mandatory core dependencies.
+- [ ] Verify that the UI uses existing maarg tracking and storage foundations.
+- [ ] Document new APIs and optional features.
+- [ ] Run the full test suite and quality checks.
+- [ ] Build and validate the distribution package.
+- [ ] Finalize the release scope and assign a release date.
+
+## 13. Project Identity
+
+**Name:** maarg
+
+**Meaning:** मार्ग — Hindi for path or route.
+
+**Category:** AI Observability and Regression Testing.
+
+**Positioning:** A lightweight, Python-native toolkit for developing and testing reliable AI applications.
+
+**Product promise:** Understand what happened. Compare what changed. Catch regressions before deployment.
+
+**Core tagline:** Track Experiments with Zero Boilerplate.
+
+**Package name:** `maarg`
+
+**License:** Apache-2.0
+
+**Language:** Python
+
+**Current storage:** SQLite
+
+**GitHub repository:** [![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Moazzam-Matin/maarg)
+
+**PyPI package:** [![PyPI Version](https://img.shields.io/pypi/v/maarg)](https://pypi.org/project/maarg/)
 
 ---
 
-## 11. Project Identity
-
-- **Name:** maarg
-- **Meaning:** मार्ग — Hindi for path or route.
-- **Tagline:** Track Experiments with Zero Boilerplate.
-- **Package:** `maarg`
-- **License:** Apache License 2.0
-- **Primary language:** Python
-- **Default storage:** SQLite
-- **Repository:** [![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Moazzam-Matin/maarg)
-- **PyPI:** [![PyPI Version](https://img.shields.io/pypi/v/maarg)](https://pypi.org/project/maarg/)
-
----
-
-*Last Updated: November 23, 2026*  
-*Current Release: v0.4.2*
+- **Last Updated:** December 15, 2026
+- **Current release:** v0.5.1
+- **Next planned Release:** 0.6.0
