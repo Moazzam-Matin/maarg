@@ -44,7 +44,9 @@ def test_export_single_run(tmp_path, sample_run):
     data = json.loads(path.read_text(encoding="utf-8"))
 
     assert isinstance(data, dict)
-    assert data == sample_run.to_dict()
+    expected = sample_run.to_dict()
+    expected["tags"] = list(sample_run.tags)
+    assert data == expected
 
 
 def test_export_multiple_runs(tmp_path, sample_run):
@@ -57,7 +59,9 @@ def test_export_multiple_runs(tmp_path, sample_run):
 
     assert isinstance(data, list)
     assert len(data) == 2
-    assert data[0] == sample_run.to_dict()
+    expected = sample_run.to_dict()
+    expected["tags"] = list(sample_run.tags)
+    assert data[0] == expected
 
 
 def test_export_single_item_list_as_array(tmp_path, sample_run):
@@ -258,6 +262,7 @@ def test_export_csv_writes_header(tmp_path, sample_run):
         "run_id",
         "timestamp",
         "parent_run_id",
+        "tags",
         "capture_info",
     ]
 

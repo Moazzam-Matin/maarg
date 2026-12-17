@@ -6,15 +6,19 @@ filter inputs, time execution, split outputs into metrics and artifacts,
 and persist the resulting Run to a storage backend.
 """
 
+# Imports
 from __future__ import annotations
 
 import asyncio
 import functools
 import inspect
 import sys
+import threading
 import time
 import uuid
 import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable, TypeVar, overload
@@ -33,10 +37,79 @@ from maarg.storage._sqlite import SQLiteStorage
 F = TypeVar("F", bound=Callable[..., Any])
 
 _DEFAULT_STORAGE: StorageBackend | None = None
+
 _current_run_id: ContextVar[str | None] = ContextVar(
     "maarg_current_run_id",
     default=None,
 )
+
+_scoped_tags: ContextVar[tuple[str, ...]] = ContextVar(
+    "maarg_scoped_tags",
+    default=(),
+)
+
+_current_run_tags: ContextVar[_TagCollector | None] = ContextVar(
+    "maarg_current_run_tags",
+    default=None,
+)
+
+
+class _TagCollector:
+    """Thread-safe, insertion-ordered collector for one tracked run."""
+
+    def __init__(self) -> None:
+        self._tags: dict[str, None] = {}
+        self._lock = threading.Lock()
+
+    def add(self, tags: tuple[str, ...]) -> None:
+        with self._lock:
+            for item in tags:
+                self._tags.setdefault(item, None)
+
+    def snapshot(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(self._tags)
+
+
+def _normalize_tags(*tags: str) -> tuple[str, ...]:
+    """Validate and normalize tag values, preserving their order."""
+    normalized: dict[str, None] = {}
+
+    for item in tags:
+        if not isinstance(item, str):
+            raise TypeError("Tags must be strings.")
+
+        item = item.strip()
+        if not item:
+            raise ValueError("Tags must not be empty.")
+
+        normalized.setdefault(item, None)
+
+    return tuple(normalized)
+
+
+def add_tags(*tags: str) -> None:
+    """Add tags to the currently active tracked run."""
+    normalized = _normalize_tags(*tags)
+    collector = _current_run_tags.get()
+
+    if collector is not None:
+        collector.add(normalized)
+
+
+@contextmanager
+def tag(*tags: str) -> Iterator[None]:
+    """Apply tags to tracked runs created within this context."""
+    normalized = _normalize_tags(*tags)
+
+    current = _scoped_tags.get()
+    merged = tuple(dict.fromkeys((*current, *normalized)))
+
+    token = _scoped_tags.set(merged)
+    try:
+        yield
+    finally:
+        _scoped_tags.reset(token)
 
 
 def _get_default_storage() -> StorageBackend:
@@ -56,6 +129,7 @@ def track(
     _func: None = None,
     *,
     experiment: str | None = None,
+    tags: tuple[str, ...] | list[str] = (),
     storage: StorageBackend | None = None,
     artifacts_dir: str | Path = Path(".maarg") / "artifacts",
     max_scalar_bytes: int = DEFAULT_MAX_SCALAR_BYTES,
@@ -68,6 +142,7 @@ def track(
     _func: F | None = None,
     *,
     experiment: str | None = None,
+    tags: tuple[str, ...] | list[str] = (),
     storage: StorageBackend | None = None,
     artifacts_dir: str | Path = Path(".maarg") / "artifacts",
     max_scalar_bytes: int = DEFAULT_MAX_SCALAR_BYTES,
@@ -90,6 +165,10 @@ def track(
     """
 
     def decorator(func: F) -> F:
+        if isinstance(tags, str) or not isinstance(tags, (tuple, list)):
+            raise TypeError("tags must be a tuple or list of strings.")
+
+        static_tags = _normalize_tags(*tags)
         # Resolved once, at decoration time — the function's name and
         # signature never change between calls, so no need to redo this
         # work on every invocation.
@@ -176,6 +255,7 @@ def track(
             exc: BaseException,
             duration_sec: float,
             stream_info: dict[str, Any] | None = None,
+            tags: tuple[str, ...] = (),
         ) -> None:
             failed_run = Run(
                 run_id=run_id,
@@ -188,6 +268,7 @@ def track(
                     **({"omitted_inputs": omitted_inputs} if omitted_inputs else {}),
                     **({"stream": stream_info} if stream_info is not None else {}),
                 },
+                tags=tags,
                 other={
                     "status": "failed",
                     "error_type": type(exc).__name__,
@@ -214,6 +295,7 @@ def track(
             result: Any,
             duration_sec: float,
             stream_info: dict[str, Any] | None = None,
+            tags: tuple[str, ...] = (),
         ) -> None:
             try:
                 metrics, artifacts, other, omitted_outputs = split_output(
@@ -252,6 +334,7 @@ def track(
                     **({"omitted_outputs": omitted_outputs} if omitted_outputs else {}),
                     **({"stream": stream_info} if stream_info is not None else {}),
                 },
+                tags=tags,
             )
 
             try:
@@ -268,51 +351,6 @@ def track(
                     stacklevel=2,
                 )
 
-        @functools.wraps(func)
-        async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
-            (
-                backend,
-                run_id,
-                parent_run_id,
-                run_artifacts_dir,
-                filtered_inputs,
-                omitted_inputs,
-            ) = prepare_run(args, kwargs)
-
-            token = _current_run_id.set(run_id)
-
-            try:
-                start_time = time.perf_counter()
-                try:
-                    result = await func(*args, **kwargs)
-                except Exception as exc:
-                    duration_sec = time.perf_counter() - start_time
-                    record_failed_run(
-                        backend,
-                        run_id,
-                        parent_run_id,
-                        filtered_inputs,
-                        omitted_inputs,
-                        exc,
-                        duration_sec,
-                    )
-                    raise
-
-                duration_sec = time.perf_counter() - start_time
-                record_successful_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    run_artifacts_dir,
-                    filtered_inputs,
-                    omitted_inputs,
-                    result,
-                    duration_sec,
-                )
-
-                return result
-            finally:
-                _current_run_id.reset(token)
 
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -325,7 +363,11 @@ def track(
                 omitted_inputs,
             ) = prepare_run(args, kwargs)
 
+            collector = _TagCollector()
+            collector.add((*static_tags, *_scoped_tags.get()))
+
             token = _current_run_id.set(run_id)
+            tags_token = _current_run_tags.set(collector)
 
             try:
                 start_time = time.perf_counter()
@@ -341,6 +383,7 @@ def track(
                         omitted_inputs,
                         exc,
                         duration_sec,
+                        tags=collector.snapshot(),
                     )
                     raise
 
@@ -355,207 +398,330 @@ def track(
                     omitted_inputs,
                     result,
                     duration_sec,
+                    tags=collector.snapshot(),
                 )
 
                 return result
             finally:
+                _current_run_tags.reset(tags_token)
+                _current_run_id.reset(token)
+
+        @functools.wraps(func)
+        async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+            (
+                backend,
+                run_id,
+                parent_run_id,
+                run_artifacts_dir,
+                filtered_inputs,
+                omitted_inputs,
+            ) = prepare_run(args, kwargs)
+
+            collector = _TagCollector()
+            collector.add((*static_tags, *_scoped_tags.get()))
+
+            token = _current_run_id.set(run_id)
+            tags_token = _current_run_tags.set(collector)
+
+            try:
+                start_time = time.perf_counter()
+                try:
+                    result = await func(*args, **kwargs)
+                except Exception as exc:
+                    duration_sec = time.perf_counter() - start_time
+                    record_failed_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        filtered_inputs,
+                        omitted_inputs,
+                        exc,
+                        duration_sec,
+                        tags=collector.snapshot(),
+                    )
+                    raise
+
+                duration_sec = time.perf_counter() - start_time
+                record_successful_run(
+                    backend,
+                    run_id,
+                    parent_run_id,
+                    run_artifacts_dir,
+                    filtered_inputs,
+                    omitted_inputs,
+                    result,
+                    duration_sec,
+                    tags=collector.snapshot(),
+                )
+
+                return result
+            finally:
+                _current_run_tags.reset(tags_token)
                 _current_run_id.reset(token)
 
         @functools.wraps(func)
         def generator_wrapper(*args: Any, **kwargs: Any):
-            (
-                backend,
-                run_id,
-                parent_run_id,
-                run_artifacts_dir,
-                filtered_inputs,
-                omitted_inputs,
-            ) = prepare_run(args, kwargs)
+            scoped_tags = _scoped_tags.get()
 
-            generator = func(*args, **kwargs)
-            stream_info = create_stream_info()
-
-            # Generator execution starts on first iteration, not when the
-            # generator object is created.
-            start_time = time.perf_counter()
-
-            final_value = None
-            first = True
-            sent_value = None
-            pending_exception = None
-            close_requested = False
-
-            try:
-                while True:
-                    token = _current_run_id.set(run_id)
-
-                    try:
-                        if pending_exception is not None:
-                            _exc_type, exc_value, exc_traceback = pending_exception
-                            if exc_value is None:
-                                raise RuntimeError("Missing exception to forward")
-                            chunk = generator.throw(
-                                exc_value.with_traceback(exc_traceback)
-                            )
-                        elif first:
-                            chunk = next(generator)
-                        else:
-                            chunk = generator.send(sent_value)
-
-                    except StopIteration as stop:
-                        final_value = stop.value
-                        break
-
-                    finally:
-                        _current_run_id.reset(token)
-
-                    # A generator must not yield after receiving GeneratorExit.
-                    if close_requested:
-                        raise RuntimeError("generator ignored GeneratorExit")
-
-                    update_stream_info(stream_info, chunk)
-
-                    try:
-                        sent_value = yield chunk
-                        first = False
-                        pending_exception = None
-
-                    # Forward exceptions injected by the caller to the
-                    # underlying generator, preserving their traceback.
-                    except BaseException:  # noqa: BLE001
-                        pending_exception = sys.exc_info()
-                        sent_value = None
-                        first = False
-
-                        if isinstance(pending_exception[1], GeneratorExit):
-                            close_requested = True
-
-            except GeneratorExit:
-                stream_info["status"] = "closed_early"
-                duration_sec = time.perf_counter() - start_time
-
-                record_successful_run(
+            def tracked_generator():
+                (
                     backend,
                     run_id,
                     parent_run_id,
                     run_artifacts_dir,
                     filtered_inputs,
                     omitted_inputs,
-                    None,
-                    duration_sec,
-                    stream_info,
-                )
-                raise
+                ) = prepare_run(args, kwargs)
 
-            except Exception as exc:
-                stream_info["status"] = "failed"
-                duration_sec = time.perf_counter() - start_time
+                collector = _TagCollector()
+                collector.add((*static_tags, *scoped_tags))
 
-                record_failed_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    filtered_inputs,
-                    omitted_inputs,
-                    exc,
-                    duration_sec,
-                    stream_info,
-                )
-                raise
+                generator = func(*args, **kwargs)
+                stream_info = create_stream_info()
 
-            else:
-                stream_info["status"] = (
-                    "closed_early" if close_requested else "completed"
-                )
-                duration_sec = time.perf_counter() - start_time
+                start_time = time.perf_counter()
 
-                record_successful_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    run_artifacts_dir,
-                    filtered_inputs,
-                    omitted_inputs,
-                    final_value,
-                    duration_sec,
-                    stream_info,
-                )
-                return final_value
+                final_value = None
+                first = True
+                sent_value = None
+                pending_exception = None
+                close_requested = False
+
+                try:
+                    while True:
+                        token = _current_run_id.set(run_id)
+                        tags_token = _current_run_tags.set(collector)
+
+                        try:
+                            if pending_exception is not None:
+                                _exc_type, exc_value, exc_traceback = pending_exception
+                                if exc_value is None:
+                                    raise RuntimeError("Missing exception to forward")
+                                chunk = generator.throw(
+                                    exc_value.with_traceback(exc_traceback)
+                                )
+                            elif first:
+                                chunk = next(generator)
+                            else:
+                                chunk = generator.send(sent_value)
+
+                        except StopIteration as stop:
+                            final_value = stop.value
+                            break
+
+                        finally:
+                            _current_run_tags.reset(tags_token)
+                            _current_run_id.reset(token)
+
+                        if close_requested:
+                            raise RuntimeError("generator ignored GeneratorExit")
+
+                        update_stream_info(stream_info, chunk)
+
+                        try:
+                            sent_value = yield chunk
+                            first = False
+                            pending_exception = None
+
+                        except BaseException:  # noqa: BLE001
+                            pending_exception = sys.exc_info()
+                            sent_value = None
+                            first = False
+
+                            if isinstance(pending_exception[1], GeneratorExit):
+                                close_requested = True
+
+                except GeneratorExit:
+                    stream_info["status"] = "closed_early"
+                    duration_sec = time.perf_counter() - start_time
+
+                    record_successful_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        run_artifacts_dir,
+                        filtered_inputs,
+                        omitted_inputs,
+                        None,
+                        duration_sec,
+                        stream_info,
+                        tags=collector.snapshot(),
+                    )
+                    raise
+
+                except Exception as exc:
+                    stream_info["status"] = "failed"
+                    duration_sec = time.perf_counter() - start_time
+
+                    record_failed_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        filtered_inputs,
+                        omitted_inputs,
+                        exc,
+                        duration_sec,
+                        stream_info,
+                        tags=collector.snapshot(),
+                    )
+                    raise
+
+                else:
+                    stream_info["status"] = (
+                        "closed_early" if close_requested else "completed"
+                    )
+                    duration_sec = time.perf_counter() - start_time
+
+                    record_successful_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        run_artifacts_dir,
+                        filtered_inputs,
+                        omitted_inputs,
+                        final_value,
+                        duration_sec,
+                        stream_info,
+                        tags=collector.snapshot(),
+                    )
+                    return final_value
+
+            return tracked_generator()
+
 
         @functools.wraps(func)
-        async def async_generator_wrapper(*args: Any, **kwargs: Any):
-            (
-                backend,
-                run_id,
-                parent_run_id,
-                run_artifacts_dir,
-                filtered_inputs,
-                omitted_inputs,
-            ) = prepare_run(args, kwargs)
+        def async_generator_wrapper(*args: Any, **kwargs: Any):
+            scoped_tags = _scoped_tags.get()
 
-            generator = func(*args, **kwargs)
-            stream_info = create_stream_info()
+            async def tracked_async_generator():
+                (
+                    backend,
+                    run_id,
+                    parent_run_id,
+                    run_artifacts_dir,
+                    filtered_inputs,
+                    omitted_inputs,
+                ) = prepare_run(args, kwargs)
 
-            # Async-generator execution starts on first iteration, not when
-            # the async-generator object is created.
-            start_time = time.perf_counter()
+                collector = _TagCollector()
+                collector.add((*static_tags, *scoped_tags))
 
-            first = True
-            sent_value = None
-            pending_exception = None
+                generator = func(*args, **kwargs)
+                stream_info = create_stream_info()
+                start_time = time.perf_counter()
 
-            try:
-                while True:
+                first = True
+                sent_value = None
+                pending_exception = None
+
+                try:
+                    while True:
+                        token = _current_run_id.set(run_id)
+                        tags_token = _current_run_tags.set(collector)
+
+                        try:
+                            if pending_exception is not None:
+                                _exc_type, exc_value, exc_traceback = pending_exception
+                                if exc_value is None:
+                                    raise RuntimeError("Missing exception to forward")
+                                chunk = await generator.athrow(
+                                    exc_value.with_traceback(exc_traceback)
+                                )
+                            elif first:
+                                chunk = await generator.__anext__()
+                            else:
+                                chunk = await generator.asend(sent_value)
+
+                        except StopAsyncIteration:
+                            break
+
+                        finally:
+                            _current_run_tags.reset(tags_token)
+                            _current_run_id.reset(token)
+
+                        update_stream_info(stream_info, chunk)
+
+                        try:
+                            sent_value = yield chunk
+                            first = False
+                            pending_exception = None
+
+                        except GeneratorExit:
+                            raise
+
+                        except BaseException:  # noqa: BLE001
+                            pending_exception = sys.exc_info()
+                            sent_value = None
+                            first = False
+
+                except GeneratorExit:
+                    cleanup_error: BaseException | None = None
                     token = _current_run_id.set(run_id)
+                    tags_token = _current_run_tags.set(collector)
 
                     try:
-                        if pending_exception is not None:
-                            _exc_type, exc_value, exc_traceback = pending_exception
-                            if exc_value is None:
-                                raise RuntimeError("Missing exception to forward")
-                            chunk = await generator.athrow(
-                                exc_value.with_traceback(exc_traceback)
-                            )
-                        elif first:
-                            chunk = await generator.__anext__()
-                        else:
-                            chunk = await generator.asend(sent_value)
-
-                    except StopAsyncIteration:
-                        break
-
+                        await generator.aclose()
+                    except BaseException as exc:  # noqa: BLE001
+                        cleanup_error = exc
                     finally:
+                        _current_run_tags.reset(tags_token)
                         _current_run_id.reset(token)
 
-                    update_stream_info(stream_info, chunk)
+                    duration_sec = time.perf_counter() - start_time
+
+                    if cleanup_error is not None:
+                        stream_info["status"] = "failed"
+                        record_failed_run(
+                            backend,
+                            run_id,
+                            parent_run_id,
+                            filtered_inputs,
+                            omitted_inputs,
+                            cleanup_error,
+                            duration_sec,
+                            stream_info,
+                            tags=collector.snapshot(),
+                        )
+                        raise cleanup_error
+
+                    stream_info["status"] = "closed_early"
+                    record_successful_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        run_artifacts_dir,
+                        filtered_inputs,
+                        omitted_inputs,
+                        None,
+                        duration_sec,
+                        stream_info,
+                        tags=collector.snapshot(),
+                    )
+                    raise
+
+                except asyncio.CancelledError as exc:
+                    cleanup_error = None
+                    token = _current_run_id.set(run_id)
+                    tags_token = _current_run_tags.set(collector)
 
                     try:
-                        sent_value = yield chunk
-                        first = False
-                        pending_exception = None
+                        await generator.aclose()
+                    except BaseException as close_exc:  # noqa: BLE001
+                        cleanup_error = close_exc
+                    finally:
+                        _current_run_tags.reset(tags_token)
+                        _current_run_id.reset(token)
 
-                    except GeneratorExit:
-                        raise
+                    duration_sec = time.perf_counter() - start_time
 
-                    except BaseException:  # noqa: BLE001
-                        # Forward exceptions injected by the consumer.
-                        pending_exception = sys.exc_info()
-                        sent_value = None
-                        first = False
+                    if cleanup_error is not None:
+                        warnings.warn(
+                            "Async generator cleanup failed after cancellation: "
+                            f"{cleanup_error}",
+                            MaargTrackingWarning,
+                            stacklevel=2,
+                        )
 
-            except GeneratorExit:
-                cleanup_error: BaseException | None = None
-                token = _current_run_id.set(run_id)
-                try:
-                    await generator.aclose()
-                except BaseException as exc:  # noqa: BLE001
-                    cleanup_error = exc
-                finally:
-                    _current_run_id.reset(token)
-
-                duration_sec = time.perf_counter() - start_time
-
-                if cleanup_error is not None:
                     stream_info["status"] = "failed"
                     record_failed_run(
                         backend,
@@ -563,90 +729,48 @@ def track(
                         parent_run_id,
                         filtered_inputs,
                         omitted_inputs,
-                        cleanup_error,
+                        exc,
                         duration_sec,
                         stream_info,
+                        tags=collector.snapshot(),
                     )
-                    raise cleanup_error
+                    raise
 
-                stream_info["status"] = "closed_early"
-                record_successful_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    run_artifacts_dir,
-                    filtered_inputs,
-                    omitted_inputs,
-                    None,
-                    duration_sec,
-                    stream_info,
-                )
-                raise
+                except Exception as exc:
+                    stream_info["status"] = "failed"
+                    duration_sec = time.perf_counter() - start_time
 
-            except asyncio.CancelledError as exc:
-                cleanup_error = None
-                token = _current_run_id.set(run_id)
-                try:
-                    await generator.aclose()
-                except BaseException as close_exc:  # noqa: BLE001
-                    cleanup_error = close_exc
-                finally:
-                    _current_run_id.reset(token)
+                    record_failed_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        filtered_inputs,
+                        omitted_inputs,
+                        exc,
+                        duration_sec,
+                        stream_info,
+                        tags=collector.snapshot(),
+                    )
+                    raise
 
-                duration_sec = time.perf_counter() - start_time
+                else:
+                    stream_info["status"] = "completed"
+                    duration_sec = time.perf_counter() - start_time
 
-                if cleanup_error is not None:
-                    warnings.warn(
-                        "Async generator cleanup failed after cancellation: "
-                        f"{cleanup_error}",
-                        MaargTrackingWarning,
-                        stacklevel=2,
+                    record_successful_run(
+                        backend,
+                        run_id,
+                        parent_run_id,
+                        run_artifacts_dir,
+                        filtered_inputs,
+                        omitted_inputs,
+                        None,
+                        duration_sec,
+                        stream_info,
+                        tags=collector.snapshot(),
                     )
 
-                stream_info["status"] = "failed"
-                record_failed_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    filtered_inputs,
-                    omitted_inputs,
-                    exc,
-                    duration_sec,
-                    stream_info,
-                )
-                raise
-
-            except Exception as exc:
-                stream_info["status"] = "failed"
-                duration_sec = time.perf_counter() - start_time
-
-                record_failed_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    filtered_inputs,
-                    omitted_inputs,
-                    exc,
-                    duration_sec,
-                    stream_info,
-                )
-                raise
-
-            else:
-                stream_info["status"] = "completed"
-                duration_sec = time.perf_counter() - start_time
-
-                record_successful_run(
-                    backend,
-                    run_id,
-                    parent_run_id,
-                    run_artifacts_dir,
-                    filtered_inputs,
-                    omitted_inputs,
-                    None,
-                    duration_sec,
-                    stream_info,
-                )
+            return tracked_async_generator()
 
         if is_async_generator:
             return async_generator_wrapper  # type: ignore[return-value]

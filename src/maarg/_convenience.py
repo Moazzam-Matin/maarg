@@ -136,6 +136,7 @@ def filter_runs(
     only_successful: bool = True,
     experiment: str | None = None,
     function: str | None = None,
+    tags: Sequence[str] | None = None,
     storage: StorageBackend | None = None,
     **inputs,
 ) -> list[Run]:
@@ -143,5 +144,9 @@ def filter_runs(
     if runs is None:
         runs = get_runs(function=function, experiment=experiment, storage=storage)
     return _pure_filter_runs(
-        runs, only_successful=only_successful, experiment=experiment, **inputs
+        runs,
+        only_successful=only_successful,
+        experiment=experiment,
+        tags=tags,
+        **inputs,
     )

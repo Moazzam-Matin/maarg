@@ -33,6 +33,7 @@ class Run:
     )
     parent_run_id: str | None = None
     capture_info: dict[str, Any] = field(default_factory=dict)
+    tags: tuple[str, ...] = ()
 
 
     def __repr__(self) -> str:

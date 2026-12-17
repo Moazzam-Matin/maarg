@@ -90,12 +90,14 @@ def test_existing_database_is_migrated(tmp_path):
 
     assert "parent_run_id" in columns
     assert "capture_info" in columns
+    assert "tags" in columns
     legacy_run = storage.get_by_id("legacy-run-123")
 
     assert legacy_run is not None
     assert legacy_run.function == "old_function"
     assert legacy_run.parent_run_id is None
     assert legacy_run.capture_info == {}
+    assert legacy_run.tags == ()
 
 
 def test_expected_indexes_are_created(tmp_path):
@@ -195,6 +197,17 @@ def test_parent_run_id_survives_sqlite_round_trip(storage):
 
     assert retrieved is not None
     assert retrieved.parent_run_id == parent_id
+
+
+def test_tags_survive_sqlite_round_trip(storage):
+    run = make_run(tags=("training", "baseline", "production"))
+    storage.save(run)
+
+    retrieved = storage.get_by_id(run.run_id)
+
+    assert retrieved is not None
+    assert retrieved.tags == ("training", "baseline", "production")
+    assert isinstance(retrieved.tags, tuple)
 
 
 def test_get_by_id_returns_none_for_missing_run(storage):

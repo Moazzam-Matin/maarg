@@ -71,6 +71,7 @@ def _render_run_html(run: Run) -> str:
     metadata = {
         "Function": run.function,
         "Experiment": run.experiment,
+        "Tags": ", ".join(run.tags) if run.tags else "None",
         "Run ID": run.run_id,
         "Timestamp": run.timestamp,
         "Status": _get_run_status(run),
@@ -145,6 +146,7 @@ def _render_runs_html(runs: Sequence[Run]) -> str:
         )
         run_id = html.escape(run.run_id[:12])
         status = _get_run_status(run)
+        tags = html.escape(", ".join(run.tags) if run.tags else "None")
         rows.append(
             "<tr>"
             f"<td>{index}</td>"
@@ -152,6 +154,7 @@ def _render_runs_html(runs: Sequence[Run]) -> str:
             f"<td>{html.escape(run.experiment)}</td>"
             f"<td>{run_id}</td>"
             f"<td>{status}</td>"
+            f"<td>{tags}</td>"
             f"<td>{run.duration_sec:.4f}s</td>"
             f"<td><pre>{metrics}</pre></td>"
             "</tr>"
@@ -162,7 +165,7 @@ def _render_runs_html(runs: Sequence[Run]) -> str:
         f"<h3>Runs ({len(runs)})</h3>"
         '<table style="border-collapse: collapse; width: 100%;">'
         "<thead><tr>"
-        "<th>Rank</th><th>Function</th><th>Experiment</th><th>Run ID</th><th>Status</th><th>Duration</th><th>Metrics</th>"
+        "<th>Rank</th><th>Function</th><th>Experiment</th><th>Run ID</th><th>Status</th><th>Tags</th><th>Duration</th><th>Metrics</th>"
         "</tr></thead>"
         f"<tbody>{''.join(rows)}</tbody>"
         "</table></div>"
@@ -327,9 +330,12 @@ def _format_trace_terminal(trace: Trace) -> str:
         indent = "  " * depth
         status = _get_run_status(run)
 
+        tag_text = f" Tags: {', '.join(run.tags)}" if run.tags else ""
+
         lines.append(
             f"{indent}- {run.function} "
             f"[{status}] ({run.duration_sec:.4f}s)"
+            f"{tag_text}"
         )
 
         if status == "failed":
@@ -390,6 +396,7 @@ def _format_terminal(
 
         return (
             f"{result!r}\n\n"
+            f"Tags: {', '.join(result.tags) if result.tags else 'None'}\n\n"
             f"Inputs:\n{_format_value(inputs)}\n\n"
             f"Metrics:\n{_format_value(metrics)}\n\n"
             f"Artifacts:\n{_format_value(artifacts)}\n\n"
@@ -415,6 +422,7 @@ def _format_terminal(
             lines.append(
                 f"\nRank {index}\n"
                 f"{run!r}\n"
+                f"Tags: {', '.join(run.tags) if run.tags else 'None'}\n"
                 f"Metrics: {_format_value(_prepare_display_value(run.metrics))}"
             )
 

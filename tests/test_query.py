@@ -191,6 +191,40 @@ def test_filter_runs_multiple_inputs():
     result = filter_runs([r1, r2], a=1, b=2)
     assert result == [r1]
 
+
+def test_filter_runs_by_single_tag():
+    runs = [
+        make_run(run_id="1", tags=("training",)),
+        make_run(run_id="2", tags=("baseline",)),
+        make_run(run_id="3", tags=("training", "baseline")),
+    ]
+
+    result = filter_runs(runs, tags=["training"])
+
+    assert [run.run_id for run in result] == ["1", "3"]
+
+
+def test_filter_runs_by_multiple_tags_uses_and_semantics():
+    runs = [
+        make_run(run_id="1", tags=("training",)),
+        make_run(run_id="2", tags=("baseline",)),
+        make_run(run_id="3", tags=("training", "baseline")),
+    ]
+
+    result = filter_runs(runs, tags=["training", "baseline"])
+
+    assert [run.run_id for run in result] == ["3"]
+
+
+def test_filter_runs_with_empty_tags_returns_unfiltered_by_tags():
+    runs = [
+        make_run(run_id="1", tags=("training",)),
+        make_run(run_id="2", tags=()),
+    ]
+
+    assert filter_runs(runs, tags=[]) == filter_runs(runs)
+
+
 def test_top_n_excludes_boolean_metrics():
     numeric = make_run(metrics={"score": 1})
     boolean = make_run(metrics={"score": True})

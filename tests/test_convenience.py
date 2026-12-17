@@ -82,6 +82,23 @@ def test_filter_runs_auto_fetches_from_storage(tmp_path):
     assert filter_runs(experiment="exp-a", storage=storage) == [r1]
 
 
+def test_filter_runs_by_tags(tmp_path):
+    storage = SQLiteStorage(db_path=tmp_path / "tags.db")
+
+    r1 = make_run(run_id="1", tags=("training",))
+    r2 = make_run(run_id="2", tags=("baseline",))
+    r3 = make_run(run_id="3", tags=("training", "baseline"))
+
+    seed(storage, [r1, r2, r3])
+
+    result = filter_runs(
+        storage=storage,
+        tags=["training", "baseline"],
+    )
+
+    assert result == [r3]
+
+
 def test_query_is_no_longer_a_confusing_top_level_attribute():
     """Regression test for the maarg.query collision found during dogfooding —
     internal modules are now underscore-prefixed and shouldn't surface here."""

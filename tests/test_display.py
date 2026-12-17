@@ -1,5 +1,6 @@
 
 import sys
+from dataclasses import replace
 from types import ModuleType
 
 import pytest
@@ -148,7 +149,7 @@ def test_display_trace_in_terminal(capsys, monkeypatch):
     monkeypatch.setattr(display_module, "_is_notebook", lambda: False)
 
     root = make_run(function="pipeline")
-    child = make_run(function="load_data")
+    child = replace(make_run(function="load_data"), tags=("training",))
     grandchild = make_run(function="preprocess_data")
 
     trace = Trace(
@@ -167,6 +168,8 @@ def test_display_trace_in_terminal(capsys, monkeypatch):
     lines = output.splitlines()
 
     assert "Trace" in output
+    assert "Tags: training" in output
+    assert "Tags: None" not in output
     assert any("pipeline" in line for line in lines)
     assert any("load_data" in line for line in lines)
     assert any("preprocess_data" in line for line in lines)

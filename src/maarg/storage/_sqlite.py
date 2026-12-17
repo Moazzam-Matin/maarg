@@ -24,7 +24,7 @@ DEFAULT_DB_PATH = Path(".maarg") / "runs.db"
 # SELECT — avoids relying on "SELECT *" matching table order by accident.
 _COLUMNS = (
     "run_id", "function", "experiment", "timestamp", "duration_sec",
-    "inputs", "metrics", "artifacts", "other", "parent_run_id", "capture_info",
+    "inputs", "metrics", "artifacts", "other", "parent_run_id", "tags", "capture_info",
 )
 
 _CREATE_TABLE_SQL = """
@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS runs (
     artifacts TEXT NOT NULL,
     other TEXT NOT NULL,
     parent_run_id TEXT,
+    tags TEXT NOT NULL DEFAULT '[]',
     capture_info TEXT NOT NULL DEFAULT '{}'
 )
 """
@@ -88,6 +89,11 @@ class SQLiteStorage(StorageBackend):
                     "ALTER TABLE runs "
                     "ADD COLUMN capture_info TEXT NOT NULL DEFAULT '{}'"
                 )
+            if "tags" not in columns:
+                conn.execute(
+                    "ALTER TABLE runs "
+                    "ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'"
+                )
             for sql in _CREATE_INDEX_SQL:
                 conn.execute(sql)
             conn.commit()
@@ -109,6 +115,7 @@ class SQLiteStorage(StorageBackend):
             json.dumps(run.artifacts),
             json.dumps(run.other),
             run.parent_run_id,
+            json.dumps(run.tags),
             json.dumps(run.capture_info),
         )
 
@@ -116,7 +123,7 @@ class SQLiteStorage(StorageBackend):
     def _row_to_run(row: tuple) -> Run:
         (run_id, function, experiment, timestamp, duration_sec,
          inputs_json, metrics_json, artifacts_json, other_json,
-         parent_run_id, capture_info_json) = row
+         parent_run_id, tags_json, capture_info_json) = row
         return Run(
             run_id=run_id,
             function=function,
@@ -128,6 +135,7 @@ class SQLiteStorage(StorageBackend):
             artifacts=json.loads(artifacts_json),
             other=json.loads(other_json),
             parent_run_id=parent_run_id,
+            tags=tuple(json.loads(tags_json)) if tags_json else (),
             capture_info=json.loads(capture_info_json) if capture_info_json else {},
         )
 

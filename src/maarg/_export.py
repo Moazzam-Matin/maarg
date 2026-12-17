@@ -47,7 +47,13 @@ def export_json(
             "runs must be a Run object or a sequence of Run objects."
         )
 
-    data: list[dict[str, Any]] = [run.to_dict() for run in run_list]
+    data: list[dict[str, Any]] = [
+        {
+            **run.to_dict(),
+            "tags": tuple(run.tags),
+        }
+        for run in run_list
+    ]
 
     data_to_export: dict[str, Any] | list[dict[str, Any]]
     data_to_export = data[0] if single_run else data
@@ -113,6 +119,7 @@ def export_csv(
         "run_id",
         "timestamp",
         "parent_run_id",
+        "tags",
         "capture_info",
     ]
 
@@ -128,6 +135,7 @@ def export_csv(
                 "metrics",
                 "artifacts",
                 "other",
+                "tags",
                 "capture_info",
             ):
                 row[field] = json.dumps(

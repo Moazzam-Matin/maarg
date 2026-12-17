@@ -9,7 +9,7 @@ import pytest
 
 import maarg._tracking as tracking_module
 from maarg._exceptions import MaargTrackingError, MaargTrackingWarning
-from maarg._tracking import track
+from maarg._tracking import add_tags, tag, track
 from maarg.storage._sqlite import SQLiteStorage
 
 
@@ -74,7 +74,8 @@ def test_track_records_parent_child_relationship(storage):
         child_task()
         return {"parent_metric": 0.90}
 
-    parent_task()
+    with tag("fallback"):
+        parent_task()
 
     parent_runs = storage.list_by_function("parent_task")
     child_runs = storage.list_by_function("child_task")
@@ -87,6 +88,8 @@ def test_track_records_parent_child_relationship(storage):
 
     assert parent_run.parent_run_id is None
     assert child_run.parent_run_id == parent_run.run_id
+    assert parent_run.tags == ("fallback",)
+    assert child_run.tags == ("fallback",)
 
 
 def test_track_records_async_parent_child_relationship(storage):
@@ -1090,3 +1093,255 @@ def test_stream_preview_respects_configured_collection_and_scalar_limits(storage
     assert stream_info["status"] == "completed"
     assert stream_info["preview"] == ["abcd", "ijkl"]
 
+
+def test_track_with_static_tags(storage, monkeypatch) -> None:
+    saved_runs = []
+    original_save = storage.save
+
+    def capture_save(run) -> None:
+        saved_runs.append(run)
+        original_save(run)
+
+    monkeypatch.setattr(storage, "save", capture_save)
+
+    @track(storage=storage, tags=["training", "baseline"])
+    def train_model() -> str:
+        return "trained"
+
+    result = train_model()
+
+    assert result == "trained"
+    assert len(saved_runs) == 1
+    assert saved_runs[0].tags == ("training", "baseline")
+
+
+def test_track_with_scoped_tags(storage, monkeypatch) -> None:
+    saved_runs = []
+    original_save = storage.save
+
+    def capture_save(run) -> None:
+        saved_runs.append(run)
+        original_save(run)
+
+    monkeypatch.setattr(storage, "save", capture_save)
+
+    @track(storage=storage)
+    def train_model() -> str:
+        return "trained"
+
+    with tag("experiment"):
+        result = train_model()
+
+    assert result == "trained"
+    assert len(saved_runs) == 1
+    assert saved_runs[0].tags == ("experiment",)
+
+
+def test_track_with_dynamic_tags(storage, monkeypatch) -> None:
+    saved_runs = []
+    original_save = storage.save
+
+    def capture_save(run) -> None:
+        saved_runs.append(run)
+        original_save(run)
+
+    monkeypatch.setattr(storage, "save", capture_save)
+
+    @track(storage=storage)
+    def train_model() -> str:
+        add_tags("fallback", "retry")
+        return "trained"
+
+    result = train_model()
+
+    assert result == "trained"
+    assert len(saved_runs) == 1
+    assert saved_runs[0].tags == ("fallback", "retry")
+
+
+def test_track_merges_and_deduplicates_tags(storage, monkeypatch) -> None:
+    saved_runs = []
+    original_save = storage.save
+
+    def capture_save(run) -> None:
+        saved_runs.append(run)
+        original_save(run)
+
+    monkeypatch.setattr(storage, "save", capture_save)
+
+    @track(storage=storage, tags=["training", "baseline"])
+    def train_model() -> str:
+        add_tags("baseline", "fallback")
+        return "trained"
+
+    with tag("experiment", "training"):
+        result = train_model()
+
+    assert result == "trained"
+    assert len(saved_runs) == 1
+    assert saved_runs[0].tags == (
+        "training",
+        "baseline",
+        "experiment",
+        "fallback",
+    )
+
+
+def test_dynamic_tags_do_not_leak_into_nested_runs(storage, monkeypatch) -> None:
+    saved_runs = []
+    original_save = storage.save
+
+    def capture_save(run) -> None:
+        saved_runs.append(run)
+        original_save(run)
+
+    monkeypatch.setattr(storage, "save", capture_save)
+
+    @track(storage=storage)
+    def child() -> str:
+        return "child"
+
+    @track(storage=storage)
+    def parent() -> str:
+        add_tags("parent-only")
+        child()
+        return "parent"
+
+    parent()
+
+    assert len(saved_runs) == 2
+
+    parent_run = next(run for run in saved_runs if run.function == "parent")
+    child_run = next(run for run in saved_runs if run.function == "child")
+
+    assert parent_run.tags == ("parent-only",)
+    assert child_run.tags == ()
+
+
+def test_add_tags_only_affects_current_run(storage):
+    @track(storage=storage)
+    def child_task():
+        add_tags("child-only")
+
+    @track(storage=storage)
+    def parent_task():
+        add_tags("parent-only")
+        child_task()
+
+    parent_task()
+
+    parent_run = storage.list_by_function("parent_task")[0]
+    child_run = storage.list_by_function("child_task")[0]
+
+    assert parent_run.tags == ("parent-only",)
+    assert child_run.tags == ("child-only",)
+
+
+def test_track_deduplicates_tags_preserving_order(storage):
+    @track(tags=["training", "production", "training"], storage=storage)
+    def train_model():
+        add_tags("production", "evaluation", "training")
+
+    with tag("production", "fallback"):
+        train_model()
+
+    run = storage.list_by_function("train_model")[0]
+
+    assert run.tags == (
+        "training",
+        "production",
+        "fallback",
+        "evaluation",
+    )
+
+
+def test_add_tags_outside_tracked_function_is_noop():
+    add_tags("standalone")
+
+
+def test_add_tags_validates_outside_tracked_function():
+    with pytest.raises(ValueError, match="Tags must not be empty"):
+        add_tags("   ")
+
+    with pytest.raises(TypeError, match="Tags must be strings"):
+        add_tags(123)
+
+
+def test_nested_tag_contexts_merge_and_restore(storage):
+    @track(storage=storage)
+    def first_task():
+        pass
+
+    @track(storage=storage)
+    def second_task():
+        pass
+
+    with tag("outer"):
+        first_task()
+
+        with tag("inner"):
+            second_task()
+
+        first_task()
+
+    runs = storage.list_by_function("first_task")
+    second_run = storage.list_by_function("second_task")[0]
+
+    assert [run.tags for run in runs] == [
+        ("outer",),
+        ("outer",),
+    ]
+    assert second_run.tags == ("outer", "inner")
+
+
+def test_tag_context_restores_after_exception(storage):
+    @track(storage=storage)
+    def task():
+        pass
+
+    with pytest.raises(RuntimeError), tag("temporary"):
+        raise RuntimeError("Something went wrong")
+
+    task()
+
+    run = storage.list_by_function("task")[0]
+    assert run.tags == ()
+
+
+def test_generator_captures_scoped_tags_at_creation(storage):
+    @track(storage=storage)
+    def stream():
+        yield "first"
+        add_tags("consumed")
+        yield "second"
+
+    with tag("fallback"):
+        generator = stream()
+
+    results = list(generator)
+
+    run = storage.list_by_function("stream")[0]
+
+    assert results == ["first", "second"]
+    assert run.tags == ("fallback", "consumed")
+
+
+def test_async_generator_captures_scoped_tags_at_creation(storage):
+    @track(storage=storage)
+    async def stream():
+        yield "first"
+        add_tags("consumed")
+        yield "second"
+
+    async def consume():
+        with tag("fallback"):
+            generator = stream()
+
+        return [item async for item in generator]
+
+    results = asyncio.run(consume())
+
+    run = storage.list_by_function("stream")[0]
+
+    assert results == ["first", "second"]
+    assert run.tags == ("fallback", "consumed")
