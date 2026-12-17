@@ -444,7 +444,154 @@ The implementation order and final release scope will be determined by practical
 
 v0.6.0 is a planned milestone, not a commitment to release every feature listed in this roadmap.
 
-## 9. Non-goals
+## 9. Dashboard Architecture & UI Design
+
+![Status: Planned](https://img.shields.io/badge/status-planned-blue)
+
+The v0.6.0 release introduces a custom local web dashboard to provide visibility into tracked experiments, execution traces, and run comparisons.
+
+The dashboard replaces the initial Gradio implementation with a more customizable and maintainable frontend while preserving maarg's lightweight, local-first philosophy.
+
+### 9.1 Purpose & Design Goals
+
+The dashboard aims to make experiment tracking data easier to explore, understand, and compare.
+
+Design goals:
+
+- Provide an intuitive interface for exploring tracked experiments and runs.
+- Separate AI/RAG and traditional ML experiments into dedicated workspaces.
+- Make nested execution traces easy to navigate and inspect.
+- Support meaningful comparisons between experiment runs.
+- Maintain a clean, professional, developer-focused visual design.
+- Preserve local-first operation without requiring external services or accounts.
+- Keep the dashboard optional and independent of the core tracking functionality.
+
+### 9.2 Technology Stack
+
+| Layer | Technology | Rationale |
+| --- | --- | --- |
+| Backend | Python | Reuse maarg's existing Python functionality and ecosystem. |
+| API / Local Server | FastAPI | Provide a lightweight API layer and local web server that integrates with maarg's tracking, query, trace, and SQLite functionality. |
+| Frontend Framework | React | Build reusable, interactive components for experiment navigation, run tables, trace inspection, and comparisons. |
+| Frontend Language | TypeScript | Improve type safety and maintainability as the frontend grows. |
+| CSS Framework | Bootstrap 5 | Accelerate responsive layout development and provide consistent foundational styling. |
+| Custom Styling | CSS | Preserve control over maarg's visual identity and specialized UI components. |
+
+Technology decisions:
+
+- Replace Gradio because its design and implementation limitations restrict the level of customization and interactivity planned for the dashboard.
+- Package compiled frontend assets with the Python distribution so users do not need Node.js installed to run the dashboard.
+- Keep dashboard dependencies optional. The core maarg installation must remain lightweight and usable without the dashboard.
+- Reuse existing maarg APIs and storage functionality rather than duplicating tracking or query logic in the dashboard.
+
+### 9.3 Information Architecture
+
+The dashboard will organize experiments into dedicated workspaces:
+
+- **AI / RAG Experiments:** Explore runs associated with AI applications, RAG pipelines, evaluations, and related workflows.
+- **ML Experiments:** Explore runs associated with traditional machine learning experiments, model training, evaluation, and related workflows.
+- **All Experiments:** Provide a unified view across experiment categories.
+
+Each workspace will provide its own run summaries, filters, and runs table.
+
+Synchronous and asynchronous executions will appear together. Execution type will be treated as a run characteristic rather than a separate experiment category.
+
+### 9.4 Home Page — Runs & Experiments
+
+The home page will serve as the primary entry point for exploring experiment history.
+
+Planned elements:
+
+- Experiment workspace navigation.
+- Database connection and status indicator.
+- Summary cards for total, successful, and failed runs.
+- Searchable and filterable runs table.
+- Filtering by experiment, function, status, and tags.
+- Execution type indicators for synchronous and asynchronous runs.
+- Parent-child execution relationship indicators.
+- Pagination and sorting.
+
+The runs table should be the primary focus of the page rather than decorative dashboard charts.
+
+### 9.5 Trace & Run Inspector
+
+Selecting a run will open a detailed inspection view.
+
+**Execution Trace**:
+
+- Expandable nested execution tree.
+- Parent-child relationships.
+- Per-execution status and duration.
+- Execution tags displayed as compact badges.
+- Clear visual distinction between successful and failed executions.
+
+**Run Details**:
+
+Organize captured information into logical sections:
+
+- Inputs
+- Metrics
+- Artifacts
+- Other Outputs
+- Capture Information
+
+Sections should only appear when relevant information is available.
+
+Artifact rendering should support appropriate visual representations while retaining a safe fallback for unsupported artifact types.
+
+### 9.6 Experiment Comparison
+
+Allow users to select two or more runs for side-by-side comparison.
+
+The comparison view should support:
+
+- Input differences.
+- Metric comparisons.
+- Execution status.
+- Tags.
+- Relevant execution metadata.
+
+Differences should be presented in a structured and readable format rather than simply displaying raw serialized data.
+
+### 9.7 Visual Design System
+
+The dashboard should follow a clean, minimal, high-contrast developer-focused aesthetic.
+
+Design considerations:
+
+- Consistent use of maarg branding and logo colors.
+- Clear typography and visual hierarchy.
+- Compact, readable tables.
+- Consistent spacing and component styling.
+- Distinct status indicators and tag badges.
+- Responsive layouts.
+- Light and dark themes.
+
+Bootstrap 5 will provide the foundational styling, while custom CSS will define the dashboard's visual identity and specialized components.
+
+### 9.8 Packaging & Launch
+
+- Provide the dashboard through an optional installation extra: `pip install "maarg[ui]"`.
+- Launch the dashboard using `maarg ui`.
+- Serve the interface locally by default.
+- Bind to `127.0.0.1` by default.
+- Use the configured local SQLite database.
+- Avoid mandatory external services, cloud accounts, or telemetry.
+- Ensure users without dashboard dependencies can continue using maarg's core functionality normally.
+
+### 9.9 Implementation Phases
+
+The dashboard will be developed incrementally:
+
+1. **Foundation:** Establish the FastAPI backend, frontend project structure, optional dependencies, packaging, and local launch command.
+2. **Runs & Experiments:** Implement workspace navigation, summary cards, searchable runs tables, and filtering.
+3. **Trace & Run Inspector:** Implement nested trace visualization and detailed run inspection.
+4. **Experiment Comparison:** Implement selection and side-by-side comparison of multiple runs.
+5. **Artifacts & Polish:** Improve artifact rendering, themes, responsive behavior, and overall user experience.
+
+Implementation should prioritize correctness, maintainability, and reuse of existing maarg functionality over introducing unnecessary complexity.
+
+## 10. Non-goals
 
 The following boundaries guide maarg's development and help prevent unnecessary expansion of the project's scope.
 
@@ -501,7 +648,7 @@ maarg should complement existing Python tools rather than attempt to reproduce t
 
 These boundaries may be reconsidered as the project matures, but expansion should be driven by demonstrated user needs and aligned with maarg's core philosophy.
 
-## 10. Project Decisions
+## 11. Project Decisions
 
 The following decisions guide the project's direction and development.
 
@@ -539,7 +686,7 @@ These decisions may be refined as implementation reveals practical requirements.
 
 4. **Backward Compatibility:** Existing tracking workflows and public APIs should continue working wherever practical. New capabilities should extend existing functionality rather than unnecessarily replace it.
 
-## 11. Release Checklist
+## 12. Release Checklist
 
 ### Pre-release
 
@@ -603,7 +750,7 @@ These decisions may be refined as implementation reveals practical requirements.
 - [ ] Build and validate the distribution package.
 - [ ] Finalize the release scope and assign a release date.
 
-## 12. Project Identity
+## 13. Project Identity
 
 **Name:** maarg
 
