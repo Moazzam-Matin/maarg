@@ -488,6 +488,25 @@ Technology decisions:
 
 The dashboard will organize experiments into dedicated workspaces:
 
+**Workspace Classification**:
+
+Each experiment will have an explicit workspace category:
+
+- `ai_rag` — AI applications, LLM workflows, RAG pipelines, and related evaluations.
+- `ml` — Traditional machine learning experiments, model training, and evaluation.
+
+Classification rules:
+
+- Workspace membership is determined at the experiment level, not by run tags.
+- All runs belonging to an experiment inherit its workspace classification.
+- Tags remain independent, free-form metadata used for filtering and searching within workspaces.
+- Experiments without a category appear as Uncategorized in the All Experiments view.
+- Tags must never automatically determine or change workspace membership.
+
+This separation keeps workspace filtering predictable. For example, an ML experiment may use an LLM, and a RAG pipeline may contain traditional ML components. Their workspace should still reflect the experiment's primary purpose.
+
+The implementation must first examine maarg's existing experiment representation and storage model before introducing any new experiment-level metadata.
+
 - **AI / RAG Experiments:** Explore runs associated with AI applications, RAG pipelines, evaluations, and related workflows.
 - **ML Experiments:** Explore runs associated with traditional machine learning experiments, model training, evaluation, and related workflows.
 - **All Experiments:** Provide a unified view across experiment categories.
