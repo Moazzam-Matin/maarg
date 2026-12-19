@@ -99,6 +99,17 @@ def test_existing_database_is_migrated(tmp_path):
     assert legacy_run.capture_info == {}
     assert legacy_run.tags == ()
 
+    # A migrated database must also accept new rows and survive the next startup.
+    child = make_run(
+        parent_run_id=legacy_run.run_id,
+        tags=("validation",),
+        capture_info={"source": "manual"},
+    )
+    storage.save(child)
+    reopened = SQLiteStorage(db_path)
+    assert reopened.get_by_id(legacy_run.run_id) == legacy_run
+    assert reopened.get_by_id(child.run_id) == child
+
 
 def test_expected_indexes_are_created(tmp_path):
     db_path = tmp_path / "runs.db"
@@ -219,6 +230,22 @@ def test_saving_duplicate_run_id_raises(storage):
     storage.save(run)
     with pytest.raises(sqlite3.IntegrityError):
         storage.save(run)
+
+
+def test_duplicate_from_another_instance_does_not_overwrite_or_lock_db(tmp_path):
+    db_path = tmp_path / "shared.db"
+    first = SQLiteStorage(db_path)
+    second = SQLiteStorage(db_path)
+    original = make_run()
+    first.save(original)
+
+    with pytest.raises(sqlite3.IntegrityError):
+        second.save(make_run(run_id=original.run_id, metrics={"accuracy": 0.0}))
+
+    follow_up = make_run(parent_run_id=original.run_id)
+    first.save(follow_up)
+    assert second.get_by_id(original.run_id) == original
+    assert second.get_by_id(follow_up.run_id) == follow_up
 
 
 def test_nested_fields_survive_json_round_trip(storage):
