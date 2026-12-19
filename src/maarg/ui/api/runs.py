@@ -11,7 +11,10 @@ LIMIT_QUERY = Query(default=50, ge=1, le=100)
 OFFSET_QUERY = Query(default=0, ge=0)
 FUNCTION_QUERY = Query(default=None)
 EXPERIMENT_QUERY = Query(default=None)
-STATUS_QUERY = Query(default=None, pattern="^(success|failed)$")
+STATUS_QUERY = Query(
+    default=None,
+    pattern="^(success|completed|closed_early|failed)$",
+)
 TAGS_QUERY = Query(default=None)
 
 

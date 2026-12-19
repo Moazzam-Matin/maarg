@@ -107,39 +107,42 @@ class ReadOnlySQLiteStorage(StorageBackend):
         if offset < 0:
             raise ValueError("offset cannot be negative")
 
-        if status not in (None, "success", "failed"):
-            raise ValueError("status must be 'success', 'failed', or None")
+        VALID_STATUSES = {"success", "completed", "closed_early", "failed"}
+
+        if status is not None and status not in VALID_STATUSES:
+            raise ValueError(f"status must be one of {sorted(VALID_STATUSES)}, or None")
 
         conditions = []
         parameters: list[str | int] = []
 
         if function is not None:
-            conditions.append("function = ?")
-            parameters.append(function)
+            conditions.append("function LIKE ? COLLATE NOCASE")
+            parameters.append(f"%{function}%")
 
         if experiment is not None:
-            conditions.append("experiment = ?")
-            parameters.append(experiment)
+            conditions.append("experiment LIKE ? COLLATE NOCASE")
+            parameters.append(f"%{experiment}%")
 
-        if status == "failed":
-            conditions.append("json_extract(other, '$.status') = ?")
-            parameters.append("failed")
-        elif status == "success":
-            conditions.append(
-                "(json_extract(other, '$.status') IS NULL "
-                "OR json_extract(other, '$.status') != ?)"
-            )
-            parameters.append("failed")
+        if status is not None:
+            if status == "success":
+                conditions.append(
+                    "(json_extract(other, '$.status') IS NULL "
+                    "OR json_extract(other, '$.status') = ?)"
+                )
+                parameters.append("success")
+            else:
+                conditions.append("json_extract(other, '$.status') = ?")
+                parameters.append(status)
 
         if tags:
             for tag in tags:
                 conditions.append(
                     "EXISTS ("
                     "SELECT 1 FROM json_each(runs.tags) "
-                    "WHERE json_each.value = ?"
+                    "WHERE json_each.value LIKE ? COLLATE NOCASE"
                     ")"
                 )
-                parameters.append(tag)
+                parameters.append(f"%{tag}%")
 
         where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 

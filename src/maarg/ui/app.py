@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from maarg.ui.api.health import router as health_router
 from maarg.ui.api.runs import router as runs_router
@@ -27,5 +28,14 @@ def create_app(db_path: str | Path) -> FastAPI:
 
     app.include_router(health_router, prefix="/api")
     app.include_router(runs_router, prefix="/api")
+
+    frontend_dist = Path(__file__).parent / "frontend" / "dist"
+
+    if frontend_dist.is_dir():
+        app.mount(
+            "/",
+            StaticFiles(directory=frontend_dist, html=True),
+            name="frontend",
+        )
 
     return app

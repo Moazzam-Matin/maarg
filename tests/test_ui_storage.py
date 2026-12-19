@@ -139,8 +139,9 @@ def test_check_health_succeeds_for_valid_database(database):
 def test_check_health_fails_when_runs_table_is_missing(tmp_path):
     db_path = tmp_path / "invalid.db"
 
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
         conn.execute("CREATE TABLE unrelated (id INTEGER)")
+        conn.commit()
 
     storage = ReadOnlySQLiteStorage.__new__(ReadOnlySQLiteStorage)
     storage.db_path = db_path.resolve()
@@ -298,3 +299,45 @@ def test_list_page_rejects_invalid_status(database, status):
 
     with pytest.raises(ValueError, match="status must be"):
         storage.list_page(limit=10, offset=0, status=status)
+
+
+@pytest.mark.parametrize(
+    "function",
+    ["train", "TRAIN", "train_"],
+)
+def test_list_page_matches_partial_function_name(database, function):
+    db_path, _ = database
+    storage = ReadOnlySQLiteStorage(db_path)
+
+    runs = storage.list_page(limit=10, offset=0, function=function)
+
+    assert len(runs) == 1
+    assert runs[0].function == "train_model"
+
+
+@pytest.mark.parametrize(
+    "experiment",
+    ["experiment-a", "EXPERIMENT-A", "ment-a"],
+)
+def test_list_page_matches_partial_experiment_name(database, experiment):
+    db_path, _ = database
+    storage = ReadOnlySQLiteStorage(db_path)
+
+    runs = storage.list_page(limit=10, offset=0, experiment=experiment)
+
+    assert len(runs) == 1
+    assert runs[0].experiment == "experiment-a"
+
+
+@pytest.mark.parametrize(
+    "tag",
+    ["train", "TRAIN", "ning"],
+)
+def test_list_page_matches_partial_tag(database, tag):
+    db_path, _ = database
+    storage = ReadOnlySQLiteStorage(db_path)
+
+    runs = storage.list_page(limit=10, offset=0, tags=[tag])
+
+    assert len(runs) == 1
+    assert runs[0].run_id == "run-1"
